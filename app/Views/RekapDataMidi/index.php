@@ -311,6 +311,24 @@
             box-shadow: inset 0 -2px 0 #8f9cf5;
         }
 
+        /* ===== kolom Koneksi & pop up pilih koneksi (tombol Tambah) ===== */
+        .rkd-koneksi { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+        .rkd-koneksi i { font-size: 14px; }
+        .rkd-k-fo { background: rgba(47, 107, 255, .12); color: #2f6bff; }
+        .rkd-k-modem { background: rgba(34, 197, 94, .14); color: #15803d; }
+        .rkd-k-vsat { background: rgba(245, 158, 11, .16); color: #b45309; }
+        .dark .rkd-k-modem { color: #4ade80; }
+        .dark .rkd-k-vsat { color: #fbbf24; }
+        .rkd-pilih { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid #e5e7eb; border-radius: 12px; background: transparent; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+        .rkd-pilih + .rkd-pilih { margin-top: 10px; }
+        .rkd-pilih:hover, .rkd-pilih:focus-visible { border-color: #2f6bff; background: rgba(47, 107, 255, .06); outline: none; transform: translateY(-1px); }
+        .rkd-pilih .rkd-pilih-ic { flex: 0 0 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+        .rkd-pilih b { display: block; font-size: 14px; color: #2b3540; }
+        .rkd-pilih small { display: block; font-size: 12px; color: #7a869a; margin-top: 2px; }
+        .rkd-pilih .ti-chevron-right { margin-left: auto; color: #9aa5b5; font-size: 18px; }
+        .dark .rkd-pilih { border-color: rgba(255, 255, 255, .1); }
+        .dark .rkd-pilih b { color: #fff; }
+
         /* ===== form import (sama seperti halaman Jadwal Shift) ===== */
         .f-label {
             display: block;
@@ -664,10 +682,10 @@
         </header>
 
         <?php
-        // $bagian: fo / modem / vsat (lihat RekapDataTokoModel::BAGIAN)
-        $info      = \App\Models\RekapDataTokoModel::BAGIAN[$bagian];
+        // satu tabel untuk semua koneksi (FO, Modem, VSAT); kolom = gabungan isian semua bagian
+        $daftarBagian = \App\Models\RekapDataTokoModel::BAGIAN;
         $isian     = \App\Models\RekapDataTokoModel::ISIAN;
-        $kolom     = \App\Models\RekapDataTokoModel::kolomIsian($bagian);
+        $kolom     = \App\Models\RekapDataTokoModel::kolomSemua();
         $namaBulan = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         $opsiUnik  = static function (array $rows, string $k): array {
             $nilai = array_unique(array_filter(array_map('trim', array_column($rows, $k)), 'strlen'));
@@ -676,8 +694,8 @@
         };
         ?>
         <div class="rfo-page p-6">
-            <!-- KARTU HEADER: judul + tab FO + Modem 2 / Modem 1 + Modem 2 / VSAT + Modem -->
-            <div class="rfo-panel sat-head mb-5">
+            <!-- KARTU HEADER: judul + tombol Import / Tambah -->
+            <div class="rfo-panel mb-5">
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <div class="flex items-center gap-4">
                         <span class="rfo-title-ic is-green"><i class="ti ti-report-analytics"></i></span>
@@ -689,18 +707,13 @@
                     <?php if ($siap) : ?>
                         <div class="flex flex-wrap items-center gap-3">
                             <button type="button" class="rfo-btn rfo-btn-green" id="btnImport"><i class="ti ti-file-import"></i> Import</button>
-                            <a href="<?= site_url('RekapDataMidi/FormTambahRKD/' . $bagian) ?>" class="rfo-btn rfo-btn-blue">
+                            <button type="button" class="rfo-btn rfo-btn-blue" id="btnTambah">
                                 <i class="ti ti-plus"></i> Tambah
-                            </a>
+                            </button>
                         </div>
                     <?php endif; ?>
                 </div>
 
-                <nav class="sat-tabs" aria-label="Rekap Data Toko">
-                    <?php foreach (\App\Models\RekapDataTokoModel::BAGIAN as $kodeBagian => $b) : ?>
-                        <a href="<?= site_url($b['url']) ?>" class="sat-tab <?= $kodeBagian === $bagian ? 'active' : '' ?>" <?= $kodeBagian === $bagian ? 'aria-current="page"' : '' ?>><i class="ti <?= $b['ikon'] ?>"></i> <?= esc($b['nama']) ?></a>
-                    <?php endforeach; ?>
-                </nav>
             </div>
 
             <?php if (! $siap) : ?>
@@ -731,6 +744,12 @@
                                 <option value="">Semua Bulan</option>
                                 <?php foreach ($opsiBulan as $ym => $label) : ?>
                                     <option value="<?= esc($ym, 'attr') ?>"><?= esc($label) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <select id="filterKoneksi" class="filter-select" title="Filter Koneksi">
+                                <option value="">Semua Koneksi</option>
+                                <?php foreach ($daftarBagian as $b) : ?>
+                                    <option value="<?= esc($b['nama'], 'attr') ?>"><?= esc($b['nama']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <select id="filterToko" class="filter-select" title="Filter Toko">
@@ -776,6 +795,7 @@
                                     <th>Branch</th>
                                     <th>Kode Toko</th>
                                     <th>Nama Toko</th>
+                                    <th>Koneksi</th>
                                     <?php foreach ($kolom as $k) : ?>
                                         <th><?= esc($isian[$k][3]) ?></th>
                                     <?php endforeach; ?>
@@ -816,6 +836,8 @@
                                         <td data-search="<?= esc(trim((string) $row['branch']), 'attr') ?>"><?= esc($row['branch'] ?: '-') ?></td>
                                         <td class="col-bold"><?= esc($row['kode_toko'] ?: '-') ?></td>
                                         <td class="col-bold whitespace-normal min-w-[200px]"><?= esc($row['nama_toko'] ?: '-') ?></td>
+                                        <?php $b = $daftarBagian[$row['kategori'] ?? ''] ?? null; ?>
+                                        <td data-search="<?= esc($b['nama'] ?? '', 'attr') ?>"><span class="rkd-koneksi rkd-k-<?= esc($row['kategori'] ?? '', 'attr') ?>"><i class="ti <?= esc($b['ikon'] ?? 'ti-help', 'attr') ?>"></i> <?= esc($b['nama'] ?? '-') ?></span></td>
                                         <?php foreach ($kolom as $k) : ?>
                                             <?php $v = trim((string) ($row[$k] ?? '')); ?>
                                             <?php if ($isian[$k][1] === 'dok') : ?>
@@ -856,7 +878,7 @@
     <div id="viewModal" class="fixed inset-0 bg-black/50 hidden z-[1100] flex items-center justify-center p-4" onclick="if (event.target === this) closeViewModal()">
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
-                <h3 class="text-xl font-bold">View <?= esc($info['nama']) ?></h3>
+                <h3 class="text-xl font-bold" id="vJudul">View</h3>
                 <button type="button" onclick="closeViewModal()"><i class="ti ti-x text-2xl"></i></button>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -866,15 +888,8 @@
                         <div class="font-medium" id="v_<?= $k ?>"></div>
                     </div>
                 <?php endforeach; ?>
-                <?php foreach ($info['grup'] as $judulGrup => $kolomGrup) : ?>
-                    <div class="md:col-span-2 border-t border-gray-200 dark:border-white/10 pt-3 font-semibold text-primary-600"><?= esc($judulGrup) ?></div>
-                    <?php foreach ($kolomGrup as $k) : ?>
-                        <div class="<?= $isian[$k][1] === 'area' ? 'md:col-span-2' : '' ?>">
-                            <div class="text-gray-500"><?= esc($isian[$k][0]) ?></div>
-                            <div class="font-medium break-words <?= $isian[$k][1] === 'area' ? 'whitespace-pre-line' : '' ?>" id="v_<?= $k ?>"></div>
-                        </div>
-                    <?php endforeach; ?>
-                <?php endforeach; ?>
+                <!-- grup isian sesuai koneksi baris (FO / Modem / VSAT), diisi openViewModal() -->
+                <div class="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4" id="vGrup"></div>
 
                 <!-- isian di luar form bagian ini (data lama / import), hanya tampil bila ada isinya -->
                 <div class="md:col-span-2 border-t border-gray-200 dark:border-white/10 pt-3 hidden" id="vLain">
@@ -893,6 +908,29 @@
         </div>
     </div>
 
+    <!-- ================= POP UP PILIH KONEKSI (tombol Tambah) ================= -->
+    <div id="modalTambah" class="fixed inset-0 z-[2000] hidden items-center justify-center bg-black/40 px-4" role="dialog" aria-modal="true" aria-labelledby="judulTambah">
+        <div class="bg-white dark:bg-[#263240] w-full max-w-md rounded-xl shadow-xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-white/10">
+                <h5 class="font-semibold text-[#2b3540] dark:text-white" id="judulTambah">Pilih Koneksi</h5>
+                <button type="button" class="text-gray-400 hover:text-gray-600 text-xl" onclick="tutupTambah()" aria-label="Tutup"><i class="ti ti-x"></i></button>
+            </div>
+            <div class="px-5 py-4">
+                <p class="text-sm text-gray-500 mb-4">Pilih jenis koneksi toko, lalu form-nya terbuka otomatis.</p>
+                <?php foreach ($daftarBagian as $kodeBagian => $b) : ?>
+                    <a href="<?= site_url('RekapDataMidi/FormTambahRKD/' . $kodeBagian) ?>" class="rkd-pilih">
+                        <span class="rkd-pilih-ic rkd-k-<?= esc($kodeBagian, 'attr') ?>"><i class="ti <?= esc($b['ikon'], 'attr') ?>"></i></span>
+                        <span>
+                            <b><?= esc($b['nama']) ?></b>
+                            <small><?= esc(implode(' · ', array_map(static fn ($g) => trim(str_replace('(Jika Ada)', '', $g)), array_keys($b['grup'])))) ?></small>
+                        </span>
+                        <i class="ti ti-chevron-right"></i>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+
     <!-- ================= MODAL IMPORT EXCEL ================= -->
     <div id="modalImport" class="fixed inset-0 z-[2000] hidden items-center justify-center bg-black/40 px-4">
         <div class="bg-white dark:bg-[#263240] w-full max-w-md rounded-xl shadow-xl">
@@ -903,13 +941,13 @@
             <div class="px-5 py-4 space-y-4">
                 <!-- tabel tujuan import: awalnya mengikuti tab yang sedang dibuka -->
                 <div>
-                    <label class="f-label">Import ke Tabel</label>
+                    <label class="f-label">Import ke Koneksi</label>
                     <select class="f-input" id="bagianImport">
                         <?php foreach (\App\Models\RekapDataTokoModel::BAGIAN as $kodeBagian => $b) : ?>
-                            <option value="<?= esc($kodeBagian, 'attr') ?>" data-url="<?= esc(site_url($b['url']), 'attr') ?>" <?= $kodeBagian === $bagian ? 'selected' : '' ?>><?= esc($b['nama']) ?></option>
+                            <option value="<?= esc($kodeBagian, 'attr') ?>" data-url="<?= esc(site_url('RekapDataMidi'), 'attr') ?>"><?= esc($b['nama']) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="text-xs text-gray-500 mt-1">Semua baris di file masuk ke tabel <b class="nama-bagian-import"><?= esc($info['nama']) ?></b>.</p>
+                    <p class="text-xs text-gray-500 mt-1">Semua baris di file masuk sebagai koneksi <b class="nama-bagian-import"><?= esc(reset($daftarBagian)['nama']) ?></b>.</p>
                 </div>
                 <div>
                     <label class="f-label">File Excel (.xlsx / .xls)</label>
@@ -929,7 +967,7 @@
                     <label class="f-label">Jika perusahaan tersebut sudah ada data di tabel itu</label>
                     <label class="flex items-start gap-2 text-[13px] mb-1.5 cursor-pointer">
                         <input type="radio" name="modeImport" value="ganti" class="mt-0.5" checked>
-                        <span><b>Ganti</b> &mdash; hapus semua data <span class="nama-bagian-import"><?= esc($info['nama']) ?></span> perusahaan itu, lalu isi dari file (tabel lain tidak berubah)</span>
+                        <span><b>Ganti</b> &mdash; hapus semua data <span class="nama-bagian-import"><?= esc(reset($daftarBagian)['nama']) ?></span> perusahaan itu, lalu isi dari file (koneksi lain tidak berubah)</span>
                     </label>
                     <label class="flex items-start gap-2 text-[13px] cursor-pointer">
                         <input type="radio" name="modeImport" value="tambah" class="mt-0.5">
@@ -948,18 +986,19 @@
         <?php
         $jsFlag = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
         $dokKolom = \App\Models\RekapDataTokoModel::kolomDok();
-        $lain = [];
-        foreach (\App\Models\RekapDataTokoModel::kolomLain($bagian) as $k) {
-            $lain[$k] = $isian[$k][0];
+        $grupJs = [];
+        foreach ($daftarBagian as $kodeBagian => $b) {
+            $grupJs[$kodeBagian] = ['nama' => $b['nama'], 'grup' => $b['grup']];
         }
         ?>
-        const BAGIAN = <?= json_encode($bagian, $jsFlag) ?>;
-        const NAMA_BAGIAN = <?= json_encode($info['nama'], $jsFlag) ?>;
-        const JUDUL_EXPORT = 'Rekap Data Toko - ' + NAMA_BAGIAN;
-        const FIELDS = <?= json_encode(array_merge(array_keys(\App\Models\RekapDataTokoModel::UMUM), array_diff($kolom, $dokKolom)), $jsFlag) ?>;
-        const FIELDS_DOK = <?= json_encode(array_values(array_intersect($kolom, $dokKolom)), $jsFlag) ?>;
+        const BAGIAN = 'semua'; // export Excel: tabel gabungan
+        const JUDUL_EXPORT = 'Rekap Data Toko';
+        const FIELDS = <?= json_encode(array_keys(\App\Models\RekapDataTokoModel::UMUM), $jsFlag) ?>;
         const DOK_SEMUA = <?= json_encode($dokKolom, $jsFlag) ?>;
-        const FIELDS_LAIN = <?= json_encode($lain ?: new \stdClass(), $jsFlag) ?>;
+        // label & jenis isian: nama kolom => [judul, jenis]
+        const ISIAN = <?= json_encode(array_map(static fn ($d) => [$d[0], $d[1]], $isian), $jsFlag) ?>;
+        // susunan grup form tiap koneksi (sama dengan form Tambah / Edit)
+        const GRUP_BAGIAN = <?= json_encode($grupJs, $jsFlag) ?>;
 
         const BASE_UPLOAD_URL = "<?= base_url() ?>";
         const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -1014,13 +1053,25 @@
             set('v_tanggal', d.tanggal ? tglIndo(d.tanggal.substring(0, 10)) : '-');
             set('v_created', d.created_at ? tglIndo(d.created_at.substring(0, 10)) + ' ' + d.created_at.substring(11, 16) : '-');
 
-            FIELDS_DOK.forEach(k => document.getElementById('v_' + k).innerHTML = renderFileLink(d[k]));
+            // grup isian sesuai koneksi baris ini
+            const b = GRUP_BAGIAN[d.kategori] || { nama: d.kategori || '-', grup: {} };
+            document.getElementById('vJudul').textContent = 'View ' + b.nama;
+            const nilai = k => {
+                if (DOK_SEMUA.includes(k)) return renderFileLink(d[k]);
+                const v = String(d[k] ?? '').trim();
+                return v === '' ? '-' : escHtml(v);
+            };
+            const kotak = k => '<div class="' + (ISIAN[k][1] === 'area' ? 'md:col-span-2' : '') + '"><div class="text-gray-500">' + escHtml(ISIAN[k][0]) +
+                '</div><div class="font-medium break-words' + (ISIAN[k][1] === 'area' ? ' whitespace-pre-line' : '') + '">' + nilai(k) + '</div></div>';
+            const diForm = [];
+            document.getElementById('vGrup').innerHTML = Object.entries(b.grup).map(([judul, kolom]) => {
+                diForm.push(...kolom);
+                return '<div class="md:col-span-2 border-t border-gray-200 dark:border-white/10 pt-3 font-semibold text-primary-600">' + escHtml(judul) + '</div>' + kolom.map(kotak).join('');
+            }).join('');
 
-            // isian di luar form bagian ini
-            const lain = Object.keys(FIELDS_LAIN).filter(k => String(d[k] ?? '').trim() !== '');
-            document.getElementById('vLainIsi').innerHTML = lain.map(k =>
-                '<div><div class="text-gray-500">' + escHtml(FIELDS_LAIN[k]) + '</div><div class="font-medium break-words">' +
-                (DOK_SEMUA.includes(k) ? renderFileLink(d[k]) : escHtml(d[k])) + '</div></div>').join('');
+            // isian di luar form koneksi ini (data lama / import), hanya yang ada isinya
+            const lain = Object.keys(ISIAN).filter(k => !diForm.includes(k) && String(d[k] ?? '').trim() !== '');
+            document.getElementById('vLainIsi').innerHTML = lain.map(kotak).join('');
             document.getElementById('vLain').classList.toggle('hidden', !lain.length);
 
             document.getElementById('viewModal').classList.remove('hidden');
@@ -1079,6 +1130,25 @@
             m.classList.add('hidden');
             m.classList.remove('flex');
         }
+        // ====== POP UP PILIH KONEKSI: klik salah satu = langsung ke form Tambah koneksi itu ======
+        function tutupTambah() {
+            const m = document.getElementById('modalTambah');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+        document.getElementById('btnTambah')?.addEventListener('click', function() {
+            const m = document.getElementById('modalTambah');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            m.querySelector('.rkd-pilih')?.focus();
+        });
+        document.getElementById('modalTambah').addEventListener('click', function(e) {
+            if (e.target === this) tutupTambah();
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && !document.getElementById('modalTambah').classList.contains('hidden')) tutupTambah();
+        });
+
         // Dropdown tabel tujuan import
         const bagianImport = document.getElementById('bagianImport');
         const namaBagianImport = () => bagianImport.options[bagianImport.selectedIndex].text;
@@ -1094,7 +1164,7 @@
         document.getElementById('btnImport')?.addEventListener('click', function() {
             document.getElementById('fileImport').value = '';
             document.getElementById('perusahaanImport').value = '';
-            bagianImport.value = BAGIAN; // awalnya tab yang sedang dibuka
+            bagianImport.selectedIndex = 0; // awalnya FO + Modem 2
             tampilBagianImport();
             document.querySelector('input[name="modeImport"][value="ganti"]').checked = true;
             const m = document.getElementById('modalImport');
@@ -1291,10 +1361,10 @@
 
     <script>
         $(document).ready(function() {
-            // Kolom: 0 No, 1 Aksi, 2 Tanggal, 3 Nama Pengisi, 4 Perusahaan, 5 Toko, 6 Branch, 7 Kode, 8 Nama Toko, 9 dst. isian bagian
-            const DOC_COLS = <?= json_encode(array_map(static fn ($i) => $i + 9, array_keys(array_intersect($kolom, $dokKolom)))) ?>;
-            const LINK_COLS = DOC_COLS.concat(<?= array_search('sharelock_tikor_alamat', $kolom, true) + 9 ?>);
-            const EXPORT_COLS = <?= json_encode(array_merge([0], range(2, count($kolom) + 8))) ?>;
+            // Kolom: 0 No, 1 Aksi, 2 Tanggal, 3 Nama Pengisi, 4 Perusahaan, 5 Toko, 6 Branch, 7 Kode, 8 Nama Toko, 9 Koneksi, 10 dst. isian
+            const DOC_COLS = <?= json_encode(array_values(array_map(static fn ($i) => $i + 10, array_keys(array_intersect($kolom, $dokKolom))))) ?>;
+            const LINK_COLS = DOC_COLS.concat(<?= array_search('sharelock_tikor_alamat', $kolom, true) + 10 ?>);
+            const EXPORT_COLS = <?= json_encode(array_merge([0], range(2, count($kolom) + 9))) ?>;
             const IMG_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
             const cellText = data => {
@@ -1516,7 +1586,7 @@
                     info: "Menampilkan _START_ - _END_ dari _TOTAL_ data",
                     infoEmpty: "Menampilkan 0 - 0 dari 0 data",
                     infoFiltered: "(disaring dari _MAX_ data)",
-                    emptyTable: "Data " + NAMA_BAGIAN + " belum tersedia",
+                    emptyTable: "Data Rekap Data Toko belum tersedia",
                     zeroRecords: "Tidak ada data yang cocok dengan pencarian",
                     paginate: {
                         previous: "Sebelumnya",
@@ -1558,6 +1628,11 @@
             // Kolom 6 = Branch
             $('#filterBranch').on('change', function() {
                 table.column(6).search(exactSearch(this.value), true, false).draw();
+            });
+
+            // Kolom 9 = Koneksi (FO + Modem 2 / Modem 1 + Modem 2 / VSAT + Modem)
+            $('#filterKoneksi').on('change', function() {
+                table.column(9).search(exactSearch(this.value), true, false).draw();
             });
 
             // ====== SEARCH & RESET ======

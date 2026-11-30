@@ -21,16 +21,16 @@ class RekapDataMidi extends BaseController
     }
 
     // Halaman utama per bagian (view RekapDataMidi/index.php)
+    // Satu tabel untuk FO, Modem & VSAT (kolom Koneksi); URL lama /modem & /vsat ikut membuka tabel ini
     public function index(string $bagian = 'fo')
     {
         $siap = $this->siap();
 
         return view('RekapDataMidi/index', [
             'title'      => 'Rekap Data Toko',
-            'bagian'     => $bagian,
             'siap'       => $siap,
             'rekap_list' => $siap
-                ? $this->rekapModel->where('kategori', $bagian)->orderBy('id', 'ASC')->findAll() // urut sesuai file import (baris 1 s/d akhir)
+                ? $this->rekapModel->orderBy('id', 'ASC')->findAll() // urut sesuai file import (baris 1 s/d akhir)
                 : [],
         ]);
     }
@@ -156,9 +156,10 @@ class RekapDataMidi extends BaseController
             ->with('error', 'Database belum diperbarui. Jalankan blok UPDATE 2026-11-24 di database/rekap_data_toko.sql.');
     }
 
+    // semua bagian kembali ke tabel gabungan
     private function urlBagian(string $bagian): string
     {
-        return site_url(RekapDataTokoModel::BAGIAN[$bagian]['url']);
+        return site_url('RekapDataMidi');
     }
 
     // Isian form satu bagian (selain dokumen)
@@ -528,10 +529,11 @@ class RekapDataMidi extends BaseController
     {
         $ids = array_values(array_filter(array_map('intval', explode(',', (string) $this->request->getPost('ids')))));
         $bagian = (string) $this->request->getPost('kategori');
-        if (! $ids || ! isset(RekapDataTokoModel::BAGIAN[$bagian])) {
+        $semua  = $bagian === 'semua'; // tabel gabungan FO, Modem & VSAT
+        if (! $ids || (! $semua && ! isset(RekapDataTokoModel::BAGIAN[$bagian]))) {
             return redirect()->to(site_url('RekapDataMidi'))->with('error', 'Tidak ada data yang bisa diexport.');
         }
-        $judulFile = 'Rekap Data Toko - ' . RekapDataTokoModel::BAGIAN[$bagian]['nama'];
+        $judulFile = $semua ? 'Rekap Data Toko' : 'Rekap Data Toko - ' . RekapDataTokoModel::BAGIAN[$bagian]['nama'];
 
         $byId = [];
         foreach (array_chunk($ids, 500) as $chunk) {
@@ -545,10 +547,13 @@ class RekapDataMidi extends BaseController
         $kolom = ['No' => [null, 6], 'Tanggal' => ['tanggal', 12], 'Nama Pengisi' => ['nama_pengisi', 20],
             'Perusahaan' => ['perusahaan', 28], 'Toko' => ['toko', 9], 'Branch' => ['branch', 14],
             'Kode Toko' => ['kode_toko', 12], 'Nama Toko' => ['nama_toko', 26]];
-        foreach (RekapDataTokoModel::kolomIsian($bagian) as $k) {
+        if ($semua) {
+            $kolom['Koneksi'] = ['__koneksi', 18];
+        }
+        foreach ($semua ? RekapDataTokoModel::kolomSemua() : RekapDataTokoModel::kolomIsian($bagian) as $k) {
             $kolom[RekapDataTokoModel::ISIAN[$k][3]] = [$k, $k === 'sharelock_tikor_alamat' ? 40 : 22];
         }
-        foreach (RekapDataTokoModel::kolomLain($bagian) as $k) {
+        foreach ($semua ? [] : RekapDataTokoModel::kolomLain($bagian) as $k) {
             if (array_filter(array_column($rows, $k), static fn ($v) => trim((string) $v) !== '')) {
                 $kolom[RekapDataTokoModel::ISIAN[$k][3] . ' (data lama)'] = [$k, 22];
             }
@@ -558,7 +563,7 @@ class RekapDataMidi extends BaseController
 
         $book  = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $book->getActiveSheet();
-        $sheet->setTitle(RekapDataTokoModel::BAGIAN[$bagian]['nama']);
+        $sheet->setTitle($semua ? 'Rekap Data Toko' : RekapDataTokoModel::BAGIAN[$bagian]['nama']);
         $C = static fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
         $last = $C(count($kolom));
 
@@ -592,7 +597,7 @@ class RekapDataMidi extends BaseController
                     continue;
                 }
 
-                $v = trim((string) ($row[$field] ?? ''));
+                $v = trim($field === '__koneksi' ? RekapDataTokoModel::namaKoneksi($row['kategori'] ?? null) : (string) ($row[$field] ?? ''));
                 if ($v === '') {
                     continue;
                 }

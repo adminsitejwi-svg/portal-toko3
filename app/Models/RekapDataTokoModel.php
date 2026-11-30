@@ -147,6 +147,18 @@ class RekapDataTokoModel extends Model
         return array_merge(...array_values(self::BAGIAN[$bagian]['grup']));
     }
 
+    /** Kolom isian semua bagian (tabel gabungan FO, Modem & VSAT), urut sesuai ISIAN. */
+    public static function kolomSemua(): array
+    {
+        return array_keys(self::ISIAN);
+    }
+
+    /** Nama koneksi satu baris, mis. "FO + Modem 2". */
+    public static function namaKoneksi(?string $kategori): string
+    {
+        return self::BAGIAN[$kategori]['nama'] ?? (string) $kategori;
+    }
+
     /** Kolom isian di luar form bagian ini (bisa masih terisi dari data lama / import). */
     public static function kolomLain(string $bagian): array
     {
