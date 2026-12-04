@@ -2,6 +2,7 @@
 
 namespace App\Libraries;
 
+use App\Models\HistoryReportModel;
 use Config\HakAkses as HakAksesConfig;
 
 /**
@@ -99,6 +100,13 @@ class HakAkses
             foreach ($rows as $r) {
                 $this->boleh[strtolower($r['halaman'])] = true;
             }
+
+            // kunci lama 'HistoryReport' (sebelum Daily Report dipisah per kategori) = semua halaman Daily Report
+            if (isset($this->boleh['historyreport'])) {
+                foreach (array_keys(HistoryReportModel::HALAMAN) as $slug) {
+                    $this->boleh['historyreport/' . $slug] = true;
+                }
+            }
         } catch (\Throwable $e) {
             log_message('error', 'HakAkses: ' . $e->getMessage());
             $this->tersedia = false;
@@ -153,7 +161,108 @@ class HakAkses
             }
         }
 
+        if ($segmen === 'historyreport') {
+            // halaman per kategori (HistoryReport/alfa-grup, ...): harus punya kunci halaman itu
+            if (isset($this->petaKunci[$lower])) {
+                return isset($this->boleh[$lower]);
+            }
+
+            // HistoryReport, simpan/hapus & Shift Handover: cukup punya salah satu halaman Daily Report;
+            // kategori report-nya dicek AuthFilter lewat bolehDailyReport()
+            return $this->slugDailyBoleh() !== [];
+        }
+
         return isset($this->boleh[$segmen]);
+    }
+
+    /** Slug halaman Daily Report yang boleh dibuka (urut sesuai HistoryReportModel::HALAMAN). */
+    public function slugDailyBoleh(): array
+    {
+        return array_values(array_filter(
+            array_keys(HistoryReportModel::HALAMAN),
+            fn ($slug) => $this->isAdmin() || isset($this->boleh['historyreport/' . $slug])
+        ));
+    }
+
+    /** Boleh membuka / mengubah Daily Report dengan kategori ini? (kategori kosong / lama = tidak dibatasi) */
+    public function bolehKategoriDaily(?string $kategori): bool
+    {
+        if ($kategori === null || $kategori === '' || $this->isAdmin()) {
+            return true;
+        }
+
+        $slug = array_search($kategori, HistoryReportModel::HALAMAN, true);
+
+        return $slug === false || isset($this->boleh['historyreport/' . $slug]);
+    }
+
+    /**
+     * Aksi bersama Daily Report (HistoryReport/save, update, delete, Shift Handover gangguan/follow up/...):
+     * kategori report yang disentuh harus termasuk halaman Daily Report yang boleh dibuka akun ini.
+     * Data yang tidak ditemukan dibiarkan lolos (controller yang menampilkan pesan "tidak ditemukan").
+     */
+    public function bolehDailyReport(string $path, $request): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $p    = explode('/', strtolower(trim($path, '/')));
+        $aksi = $p[1] ?? '';
+        $db   = \Config\Database::connect();
+
+        $kategoriReport = static function ($id) use ($db): ?string {
+            $row = $db->table('d_report')->select('kategori')->where('id', (int) $id)->get()->getRowArray();
+
+            return $row['kategori'] ?? null;
+        };
+        // tabel Shift Handover per segmen URL (HistoryReport/<segmen>/save|update|delete)
+        $anak = [
+            'gangguan'    => 'd_gangguan',
+            'followup'    => 'd_follow_up',
+            'pengiriman'  => 'd_pengiriman',
+            'maintenance' => 'd_maintenance',
+            'catatan'     => 'd_catatan',
+            'aktivasi'    => 'd_aktivasi',
+        ];
+        $reportDariAnak = static function (string $tabel, $id) use ($db) {
+            $row = $db->table($tabel)->select('report_id')->where('id', (int) $id)->get()->getRowArray();
+
+            return $row['report_id'] ?? 0;
+        };
+
+        $kategori = [];
+        if ($aksi === 'save') {
+            $kategori[] = $request->getPost('kategori');
+            if ($request->getPost('duplikat_dari')) {
+                $kategori[] = $kategoriReport($request->getPost('duplikat_dari'));
+            }
+        } elseif ($aksi === 'update') {
+            $kategori[] = $request->getPost('kategori');
+            $kategori[] = $kategoriReport($request->getPost('id'));
+        } elseif ($aksi === 'delete') {
+            $kategori[] = $kategoriReport($p[2] ?? 0);
+        } elseif (isset($anak[$aksi])) {
+            $sub = $p[2] ?? '';
+            if ($sub === 'save') {
+                $reportId = $request->getPost('report_id');
+            } elseif ($sub === 'update') {
+                $reportId = $reportDariAnak($anak[$aksi], $request->getPost('id'));
+            } elseif ($sub === 'delete') {
+                $reportId = $reportDariAnak($anak[$aksi], $p[3] ?? 0);
+            } else {
+                $reportId = $sub; // HistoryReport/gangguan/(id) = halaman Shift Handover report tsb
+            }
+            $kategori[] = $kategoriReport($reportId);
+        }
+
+        foreach ($kategori as $k) {
+            if (! $this->bolehKategoriDaily(is_string($k) ? $k : null)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Boleh membuka halaman dengan kunci ini? */

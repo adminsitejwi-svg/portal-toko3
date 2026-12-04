@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\HakAkses;
 use App\Libraries\ShiftReportText;
 use App\Models\AktivasiModel;
 use App\Models\CatatanModel;
@@ -22,10 +23,25 @@ class HistoryReport extends BaseController
         $this->reportModel = new HistoryReportModel();
     }
 
-    // Halaman utama (view di folder HistoryReport/index.php)
+    // Alamat lama (HistoryReport) -> halaman Daily Report pertama yang boleh dibuka akun ini
     public function index()
     {
+        $slug = HakAkses::instance()->slugDailyBoleh()[0] ?? array_key_first(HistoryReportModel::HALAMAN);
+
+        return redirect()->to(site_url('HistoryReport/' . $slug));
+    }
+
+    // Halaman Daily Report per kategori: HistoryReport/alfa-grup & HistoryReport/corp-retail
+    // (view tetap HistoryReport/index.php, hanya menampilkan report kategori tsb)
+    public function halaman(string $slug)
+    {
+        $kategori = HistoryReportModel::HALAMAN[$slug] ?? null;
+        if ($kategori === null) {
+            return redirect()->to(HistoryReportModel::urlKategori(null));
+        }
+
         $report = $this->reportModel
+            ->where('kategori', $kategori)
             ->orderBy('tanggal', 'DESC')
             ->orderBy('jam_mulai', 'DESC')
             ->findAll();
@@ -38,7 +54,12 @@ class HistoryReport extends BaseController
             'picOptions' => $this->picOptions(),
             'grupCount'  => $this->grupCount(),
             'grupList'   => GangguanModel::GRUP,
-            'kategoriOptions' => HistoryReportModel::KATEGORI,
+            // pilihan Kategori di form: hanya kategori yang halaman Daily Report-nya boleh dibuka
+            'kategoriOptions' => array_values(array_filter(
+                HistoryReportModel::KATEGORI,
+                static fn ($k) => HakAkses::instance()->bolehKategoriDaily($k)
+            )),
+            'kategoriAktif'   => $kategori,
             'dataCount'  => $this->dataCount(),
             // Menu titik tiga di card rekap: filter & hitung per status
             'rekapStatus'     => $this->rekapStatusCount(),
@@ -276,7 +297,7 @@ class HistoryReport extends BaseController
         // Duplikat: report asal yang data Shift Handover-nya ikut disalin
         $sumberId = (int) $this->request->getPost('duplikat_dari');
         if ($sumberId && ! $this->reportModel->find($sumberId)) {
-            return redirect()->to(site_url('HistoryReport'))->with('error', 'Data report asal duplikat tidak ditemukan.');
+            return redirect()->to(HistoryReportModel::urlKategori($fields['kategori']))->with('error', 'Data report asal duplikat tidak ditemukan.');
         }
 
         $db = db_connect();
@@ -295,7 +316,7 @@ class HistoryReport extends BaseController
                 ->with('error', 'Data report gagal disimpan.');
         }
 
-        return redirect()->to(site_url('HistoryReport'))
+        return redirect()->to(HistoryReportModel::urlKategori($fields['kategori']))
             ->with('success', $sumberId
                 ? 'Data report berhasil diduplikat beserta gangguan, follow up, pengiriman, maintenance & catatan.'
                 : 'Data report berhasil ditambahkan.');
@@ -350,16 +371,17 @@ class HistoryReport extends BaseController
 
         $this->reportModel->update($id, $fields);
 
-        return redirect()->to(site_url('HistoryReport'))
+        return redirect()->to(HistoryReportModel::urlKategori($fields['kategori']))
             ->with('success', 'Data report berhasil diperbarui.');
     }
 
-    // Hapus data
+    // Hapus data (kembali ke halaman kategori report yang dihapus)
     public function delete($id)
     {
+        $kategori = $this->reportModel->find($id)['kategori'] ?? null;
         $this->reportModel->delete($id);
 
-        return redirect()->to(site_url('HistoryReport'))
+        return redirect()->to(HistoryReportModel::urlKategori($kategori))
             ->with('success', 'Data report berhasil dihapus.');
     }
 }

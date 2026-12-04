@@ -1337,6 +1337,23 @@ html:not(.dark) body::-webkit-scrollbar-track {
     transform: rotate(-90deg);
 }
 
+/* dropdown bertingkat di dalam submenu (Report NOC > Daily Report > NOC Alfa Grup / NOC Corp Dan Retail):
+   panah kecil di kanan, tertutup ke bawah, terbuka ke atas */
+#sidebar.pc-sidebar .ra-nested>.ra-nested-toggle .arrow {
+    flex: 0 0 auto;
+    margin-left: auto;
+    transform: rotate(90deg);
+    transition: transform .5s cubic-bezier(.22, 1, .36, 1);
+}
+
+#sidebar.pc-sidebar .ra-nested.ra-open>.ra-nested-toggle .arrow {
+    transform: rotate(-90deg);
+}
+
+#sidebar.pc-sidebar .ra-nested>.submenu.open {
+    margin: 2px 0 4px 14px !important;
+}
+
 /* halaman aktif: kartu dengan garis biru menyala di kiri */
 #sidebar.pc-sidebar .pc-link.active,
 #sidebar.pc-sidebar .pc-link.active:hover {

@@ -30,6 +30,23 @@ class HistoryReportModel extends BaseModel
     /** Pilihan kategori laporan. */
     public const KATEGORI = ['NOC Corp Dan Retail', 'NOC Alfa Grup'];
 
+    /**
+     * Halaman Daily Report per kategori (dropdown Report NOC > Daily Report di sidebar):
+     * slug URL (HistoryReport/<slug>) => kategori.
+     */
+    public const HALAMAN = [
+        'alfa-grup'   => 'NOC Alfa Grup',
+        'corp-retail' => 'NOC Corp Dan Retail',
+    ];
+
+    /** Alamat halaman Daily Report untuk kategori ini (kategori tidak dikenal -> halaman pertama). */
+    public static function urlKategori(?string $kategori): string
+    {
+        $slug = array_search($kategori, self::HALAMAN, true);
+
+        return site_url('HistoryReport/' . ($slug !== false ? $slug : array_key_first(self::HALAMAN)));
+    }
+
     /** Kategori tanpa data Pengiriman (card, tab Shift Handover & teks copy tidak menampilkannya). */
     public const TANPA_PENGIRIMAN = ['NOC Corp Dan Retail'];
 

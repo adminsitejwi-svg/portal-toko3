@@ -376,7 +376,13 @@
                         <i data-feather="chevron-right" class="arrow w-4 h-4 transition-transform"></i>
                     </a>
                     <ul class="submenu bg-black/20">
-                        <li><a href="<?= site_url('HistoryReport') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Daily Report</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="daily report">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-clipboard-text" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Daily Report</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('HistoryReport/alfa-grup') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NOC Alfa Grup</a></li>
+                                <li><a href="<?= site_url('HistoryReport/corp-retail') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NOC Corp Dan Retail</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('MaintenanceReport') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Maintenance Report</a></li>
                         <li><a href="<?= site_url('ReportSat') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Daily Report SAT Group</a></li>
                         <li><a href="<?= site_url('MonthlyReport') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Monthly Report</a></li>
@@ -585,6 +591,8 @@
                                     <th>No</th>
                                     <th>Aksi</th>
                                     <th>Nama</th>
+                                    <th>Status</th>
+                                    <th>Tanggal &amp; Jam Resolved</th>
                                     <th>ID Pelanggan</th>
                                     <th>Nama Pelanggan</th>
                                     <th>Alamat</th>
@@ -595,8 +603,6 @@
                                     <th>No Tiket</th>
                                     <th>Action</th>
                                     <th>Tanggal Report</th>
-                                    <th>Status</th>
-                                    <th>Tanggal &amp; Jam Resolved</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -644,6 +650,8 @@
                                                 </button>
                                             </td>
                                             <td class="whitespace-normal min-w-[140px]"><?= esc($row['nama']); ?></td>
+                                            <td data-search="<?= esc($row['status'], 'attr') ?>"><span class="badge <?= $statusList[$row['status']] ?? 'badge-draft' ?>"><?= esc($row['status']); ?></span></td>
+                                            <td class="min-w-[160px]" data-order="<?= esc($row['waktu_resolved'] ?? '', 'attr') ?>"><?= esc($waktuResolved); ?></td>
                                             <td data-search="<?= esc(trim($row['id_pelanggan']), 'attr') ?>"><?= esc($row['id_pelanggan']); ?></td>
                                             <td class="whitespace-normal min-w-[160px]"><?= esc($row['nama_pelanggan']); ?></td>
                                             <td class="whitespace-pre-line min-w-[220px]"><?= esc($row['alamat']); ?></td>
@@ -654,8 +662,6 @@
                                             <td data-search="<?= esc(trim($row['no_tiket']), 'attr') ?>"><?= esc($row['no_tiket']); ?></td>
                                             <td class="whitespace-pre-line min-w-[240px]"><?= esc($row['action']); ?></td>
                                             <td data-order="<?= esc($tglRaw, 'attr') ?>"><?= esc($tglReport); ?></td>
-                                            <td data-search="<?= esc($row['status'], 'attr') ?>"><span class="badge <?= $statusList[$row['status']] ?? 'badge-draft' ?>"><?= esc($row['status']); ?></span></td>
-                                            <td class="min-w-[160px]" data-order="<?= esc($row['waktu_resolved'] ?? '', 'attr') ?>"><?= esc($waktuResolved); ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
@@ -1217,18 +1223,18 @@
                 table.column(col).search(re, true, false).draw();
             }
             $('#filterStatus').on('change', function() {
-                filterColumn(13, this.value);
+                filterColumn(3, this.value);
             });
             // Jenis bisa lebih dari satu per baris: cocokkan salah satu jenis (data-search |Jenis1|Jenis2|)
             $('#filterJenis').on('change', function() {
                 const re = this.value ? '\\|' + $.fn.dataTable.util.escapeRegex(this.value) + '\\|' : '';
-                table.column(7).search(re, true, false).draw();
+                table.column(9).search(re, true, false).draw();
             });
             $('#filterIdPelanggan').on('change', function() {
-                filterColumn(3, this.value);
+                filterColumn(5, this.value);
             });
             $('#filterNoTiket').on('change', function() {
-                filterColumn(10, this.value);
+                filterColumn(12, this.value);
             });
 
             // Filter Bulan: cocokkan data-bulan (YYYY-MM) di <tr>

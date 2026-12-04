@@ -30,10 +30,13 @@ if (session()->get('logged_in')) :
     // dan pengingat di halaman yang dipilih Administrator pada request tersebut.
     $tampilRequest = \App\Libraries\RequestForm::tersedia();
     $rqTertunda    = $tampilRequest ? \App\Libraries\RequestForm::tertunda((int) session()->get('user_id')) : [];
-    $rqSegmen      = strtolower(explode('/', trim(uri_string(), '/'))[0] ?? '');
+    $rqPath        = strtolower(trim(uri_string(), '/'));
+    $rqSegmen      = explode('/', $rqPath)[0] ?? '';
+    // halaman request = segmen pertama (Alfamidi) atau path lengkap (HistoryReport/alfa-grup)
     $rqDiHalaman   = $rqSegmen === '' || $rqSegmen === 'request' ? [] : array_values(array_filter(
         $rqTertunda,
-        static fn ($r) => $r['halaman'] && strtolower($r['halaman']) === $rqSegmen
+        static fn ($r) => $r['halaman'] && (strtolower($r['halaman']) === $rqSegmen
+            || $rqPath === strtolower($r['halaman']) || str_starts_with($rqPath, strtolower($r['halaman']) . '/'))
     ));
 ?>
 <?php if ($hakAkses->bisa('Alert') && \App\Models\DeviceAlertModel::siap()) : ?>
@@ -54,6 +57,8 @@ if (session()->get('logged_in')) :
     <style id="hak-akses-css">
 <?php foreach ($terlarang as $k) : $k = addcslashes($k, '"\\'); ?>
         #sidebar li:has(> a[href$="/<?= $k ?>" i]),
+        <?php /* sub halaman, mis. HistoryReport/alfa-grup (Report NOC > Daily Report > NOC Alfa Grup) */ ?>
+        #sidebar li:has(> a[href*="/<?= $k ?>/" i]),
 <?php endforeach; ?>
         #sidebar li.__hak_akses_kosong { display: none !important; }
     </style>
@@ -173,8 +178,9 @@ if (session()->get('logged_in')) :
             if (!sb) return;
             var tersembunyi = function (el) { return getComputedStyle(el).display === 'none'; };
 
-            // grup dropdown yang semua isinya tersembunyi
-            sb.querySelectorAll('li.hasmenu').forEach(function (g) {
+            // grup dropdown yang semua isinya tersembunyi (dari yang terdalam dulu, agar dropdown
+            // bertingkat seperti Report NOC > Daily Report ikut terhitung kosong)
+            Array.prototype.slice.call(sb.querySelectorAll('li.hasmenu')).reverse().forEach(function (g) {
                 var isi = g.querySelectorAll('.submenu > li');
                 if (isi.length && Array.prototype.every.call(isi, tersembunyi)) g.classList.add('__hak_akses_kosong');
             });

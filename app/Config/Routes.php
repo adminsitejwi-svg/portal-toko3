@@ -639,6 +639,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('VendorNoc/delete/(:num)', 'VendorNoc::delete/$1');
 
     $routes->get('HistoryReport', 'HistoryReport::index');
+    // Daily Report dipisah per kategori (dropdown Report NOC > Daily Report di sidebar)
+    $routes->get('HistoryReport/(alfa-grup|corp-retail)', 'HistoryReport::halaman/$1');
     $routes->post('HistoryReport/save', 'HistoryReport::save');
     $routes->post('HistoryReport/update', 'HistoryReport::update');
     $routes->get('HistoryReport/delete/(:num)', 'HistoryReport::delete/$1');

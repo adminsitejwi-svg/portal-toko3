@@ -35,7 +35,12 @@ class AuthFilter implements FilterInterface
         $akses = HakAkses::instance();
         $path  = method_exists($request, 'getPath') ? $request->getPath() : uri_string();
 
-        if (!$akses->bolehPath($path)) {
+        // Daily Report: hak akses per kategori (NOC Alfa Grup / NOC Corp Dan Retail) juga berlaku
+        // untuk simpan/hapus report & Shift Handover-nya
+        $bolehDaily = strtolower(explode('/', trim($path, '/'))[0] ?? '') !== 'historyreport'
+            || $akses->bolehDailyReport($path, $request);
+
+        if (!$akses->bolehPath($path) || !$bolehDaily) {
             if ($request->isAJAX() || str_contains($request->getHeaderLine('Accept'), 'application/json')) {
                 return service('response')->setStatusCode(403)->setJSON([
                     'status'  => false,

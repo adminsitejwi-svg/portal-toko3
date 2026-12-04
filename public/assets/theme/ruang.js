@@ -254,6 +254,9 @@
         'mdmaintenance': 'ti-bell',
         'netmon': 'ti-activity-heartbeat',
         'historyreport': 'ti-clipboard-text',
+        // Daily Report per kategori (HistoryReport/alfa-grup & HistoryReport/corp-retail)
+        'alfa-grup': 'ti-building-store',
+        'corp-retail': 'ti-building',
         'maintenancereport': 'ti-tool',
         'reportsat': 'ti-report',
         'bastcorporate': 'ti-building-skyscraper',
@@ -398,11 +401,12 @@
         for (var s = 0; s < subLinks.length; s++) {
             var a = subLinks[s];
             if (a.querySelector('.ra-sm-ic')) continue;
-            var kunci = normalPath(a.pathname || '').split('/').pop();
+            // pembuka dropdown bertingkat (href="#", mis. Report NOC > Daily Report): ikon dari data-ra-icon
+            var kunci = a.getAttribute('href') === '#' ? '' : normalPath(a.pathname || '').split('/').pop();
             var ikonSub = document.createElement('span');
             ikonSub.className = 'ra-sm-ic';
             ikonSub.setAttribute('aria-hidden', 'true');
-            ikonSub.innerHTML = '<i class="ti ' + (IKON_HALAMAN[kunci] || 'ti-point') + '"></i>';
+            ikonSub.innerHTML = '<i class="ti ' + (a.getAttribute('data-ra-icon') || IKON_HALAMAN[kunci] || 'ti-point') + '"></i>';
             a.insertBefore(ikonSub, a.firstChild);
             a.classList.add('ra-has-ic');
             // menu yang halamannya belum dibuat diberi label kecil "Soon" (daftar di MENU_SEGERA)
@@ -529,8 +533,13 @@
             var induk = cocok.closest('.hasmenu');
             if (induk && cocok.closest('.submenu')) {
                 cocok.classList.add('ra-current');
-                induk.querySelector('.pc-link').classList.add('active');
-                setBuka(induk, true);
+                // dropdown bertingkat (Report NOC > Daily Report > NOC Alfa Grup): semua induknya dibuka,
+                // menu utama paling luar yang ditandai aktif
+                for (var li = induk; li; li = li.parentElement && li.parentElement.closest('.hasmenu')) {
+                    var linkInduk = li.querySelector(':scope > .pc-link');
+                    if (linkInduk) linkInduk.classList.add('active');
+                    setBuka(li, true);
+                }
             } else {
                 cocok.classList.add('active');
             }

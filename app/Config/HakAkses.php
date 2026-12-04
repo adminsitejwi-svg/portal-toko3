@@ -9,6 +9,7 @@ use CodeIgniter\Config\BaseConfig;
  *
  * Kunci  = segmen URL pertama halaman tersebut (contoh: site_url('Alfamidi') -> 'Alfamidi').
  *          Semua sub halaman (create, edit, save, delete, view, dst.) ikut kunci yang sama.
+ *          Pengecualian: Daily Report memakai path lengkap per kategori (HistoryReport/alfa-grup, ...).
  * Nilai  = nama yang tampil di halaman Hak Akses.
  *
  * Urutan grup & halaman mengikuti sidebar. Halaman baru yang belum didaftarkan di sini
@@ -59,7 +60,11 @@ class HakAkses extends BaseConfig
         'NOC Operation' => [
             'RFO'                   => 'RFO',
             'MDMaintenance'         => 'Notifikasi Maintenance',
-            'HistoryReport'         => 'Report NOC - Daily Report',
+            // Daily Report dipisah per kategori, masing-masing punya hak akses sendiri (kunci = path halaman).
+            // Aksi bersama (HistoryReport/save, delete, Shift Handover, ...) dicek per kategori report di
+            // App\Libraries\HakAkses::bolehDailyReport(). Kunci lama 'HistoryReport' di database = kedua halaman.
+            'HistoryReport/alfa-grup'   => 'Report NOC - Daily Report NOC Alfa Grup',
+            'HistoryReport/corp-retail' => 'Report NOC - Daily Report NOC Corp Dan Retail',
             'MaintenanceReport'     => 'Report NOC - Maintenance Report',
             'ReportSat'             => 'Report NOC - Daily Report SAT Group',
             'MonthlyReport'         => 'Report NOC - Monthly Report',

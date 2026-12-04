@@ -226,6 +226,15 @@ class HakAkses extends BaseController
         $out = [];
         foreach ($daftar as $h) {
             $h = strtolower(trim((string) $h));
+            // kunci lama 'HistoryReport' = semua halaman Daily Report (sebelum dipisah per kategori)
+            if ($h === 'historyreport') {
+                foreach (array_keys(\App\Models\HistoryReportModel::HALAMAN) as $slug) {
+                    if (isset($peta['historyreport/' . $slug])) {
+                        $out[$peta['historyreport/' . $slug]] = true;
+                    }
+                }
+                continue;
+            }
             if (isset($peta[$h])) {
                 $out[$peta[$h]] = true;
             }

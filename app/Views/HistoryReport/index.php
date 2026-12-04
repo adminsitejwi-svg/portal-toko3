@@ -371,40 +371,66 @@
             color: #8fb2ff;
         }
 
-        /* ===== KARTU HEADER (judul + tab kategori) ===== */
+        /* ===== KARTU HEADER (judul + kategori halaman + tombol Tambah) ===== */
         .rfo-page .dr-head {
-            padding-bottom: 0;
+            padding: 20px 22px;
         }
 
-        .rfo-page .dr-head .dr-tabs {
-            margin: 18px -22px 0;
-            padding: 0 22px !important;
-            background: transparent !important;
-            border: 0 !important;
-            border-top: 1px solid var(--rf-border) !important;
-            border-radius: 0 !important;
-            box-shadow: none !important;
+        .dr-head-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .dr-head-judul {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 10px;
+        }
+
+        .dr-head .rfo-subtitle {
+            margin-top: 4px;
+        }
+
+        /* label kategori halaman di samping judul */
+        .dr-kategori {
+            display: inline-flex;
+            align-items: center;
             gap: 6px;
-        }
-
-        .dr-head .kategori-tab {
-            padding: 12px 6px;
-            margin-right: 14px;
-            border-radius: 0;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--rf-muted);
-            background: transparent !important;
-            box-shadow: none;
-        }
-
-        .dr-head .kategori-tab:hover {
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12.5px;
+            font-weight: 700;
+            line-height: 1.3;
             color: #2f6bff;
+            background: rgba(47, 107, 255, .1);
+            border: 1px solid rgba(47, 107, 255, .25);
+            white-space: nowrap;
         }
 
-        .dr-head .kategori-tab.active {
-            color: #2f6bff;
-            box-shadow: inset 0 -2px 0 #2f6bff;
+        .dr-kategori i {
+            font-size: 15px;
+        }
+
+        .dark .dr-kategori {
+            color: #8fb2ff;
+            background: rgba(47, 107, 255, .18);
+            border-color: rgba(143, 178, 255, .3);
+        }
+
+        .dr-head .dr-tambah {
+            flex: 0 0 auto;
+            padding: 10px 18px;
+        }
+
+        @media (max-width: 640px) {
+            .dr-head .dr-tambah {
+                width: 100%;
+                justify-content: center;
+            }
         }
 
         /* ===== KARTU REKAP (gaya kartu statistik RFO) ===== */
@@ -685,7 +711,13 @@
                         <i data-feather="chevron-right" class="arrow w-4 h-4 transition-transform"></i>
                     </a>
                     <ul class="submenu bg-black/20">
-                        <li><a href="<?= site_url('HistoryReport') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Daily Report</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="daily report">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-clipboard-text" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Daily Report</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('HistoryReport/alfa-grup') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NOC Alfa Grup</a></li>
+                                <li><a href="<?= site_url('HistoryReport/corp-retail') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NOC Corp Dan Retail</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('MaintenanceReport') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Maintenance Report</a></li>
                         <li><a href="<?= site_url('ReportSat') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Daily Report SAT Group</a></li>
                         <li><a href="<?= site_url('MonthlyReport') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Monthly Report</a></li>
@@ -807,31 +839,26 @@
         <div class="rfo-page p-6">
             <!-- KARTU HEADER: judul + tab kategori -->
             <div class="rfo-panel dr-head mb-5">
-                <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-4">
+                <?php $kategoriIcon = ['NOC Corp Dan Retail' => 'ti-building', 'NOC Alfa Grup' => 'ti-building-store']; ?>
+                <div class="dr-head-row">
+                    <div class="flex items-center gap-4 min-w-0">
                         <span class="rfo-title-ic is-blue"><i class="ti ti-tool"></i></span>
-                        <div>
-                            <h1 class="rfo-title">Daily Report</h1>
-                            <p class="rfo-subtitle">Laporan aktivitas harian tim NOC</p>
+                        <div class="min-w-0">
+                            <div class="dr-head-judul">
+                                <h1 class="rfo-title">Daily Report</h1>
+                                <span class="dr-kategori"><i class="ti <?= $kategoriIcon[$kategoriAktif] ?? 'ti-category' ?>"></i><?= esc($kategoriAktif) ?></span>
+                            </div>
+                            <p class="rfo-subtitle">Laporan aktivitas harian tim <?= esc($kategoriAktif) ?></p>
                         </div>
                     </div>
-                    <button type="button" onclick="openReportModal()" class="rfo-btn rfo-btn-blue">
-                        <i class="ti ti-plus"></i> Tambah
+                    <button type="button" onclick="openReportModal()" class="rfo-btn rfo-btn-blue dr-tambah">
+                        <i class="ti ti-plus"></i> Tambah Report
                     </button>
                 </div>
 
-                <!-- TAB KATEGORI -->
-                <?php $kategoriIcon = ['NOC Corp Dan Retail' => 'ti-building', 'NOC Alfa Grup' => 'ti-building-store']; ?>
-                <input type="hidden" id="filterKategori" value="<?= esc($kategoriOptions[0] ?? '', 'attr') ?>">
-                <div class="kategori-tabs dr-tabs" role="tablist" aria-label="Kategori Daily Report">
-                    <?php foreach ($kategoriOptions as $i => $opt) : ?>
-                        <button type="button" role="tab" class="kategori-tab<?= $i === 0 ? ' active' : '' ?>"
-                            aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"
-                            data-kategori="<?= esc($opt, 'attr') ?>" onclick="pilihKategori(this)">
-                            <i class="ti <?= $kategoriIcon[$opt] ?? 'ti-category' ?>"></i> <?= esc($opt) ?>
-                        </button>
-                    <?php endforeach; ?>
-                </div>
+                <!-- KATEGORI HALAMAN INI: tiap kategori punya halaman sendiri (sidebar Report NOC > Daily Report),
+                     jadi tab kategori tidak dipakai lagi. Tabel & card rekap tetap difilter lewat #filterKategori. -->
+                <input type="hidden" id="filterKategori" value="<?= esc($kategoriAktif, 'attr') ?>">
             </div>
 
             <?php
@@ -1453,7 +1480,8 @@
             document.getElementById('r_duplikat_dari').value = '';
             document.getElementById('r_tanggal').value = d.tanggal || todayStr();
             document.getElementById('r_shift').value = d.shift || '';
-            document.getElementById('r_kategori').value = d.kategori || '';
+            // tambah baru: kategori otomatis sesuai halaman yang sedang dibuka
+            document.getElementById('r_kategori').value = d.kategori || <?= json_encode($kategoriAktif) ?>;
             setPic(d.pic_shift || '');
             document.getElementById('r_pic_manual').value = d.pic_manual || '';
             document.getElementById('r_jam_mulai').value = (d.jam_mulai || '').substring(0, 5);
@@ -1745,7 +1773,8 @@
 
             // Ingat tab kategori & halaman tabel terakhir (per tab browser), agar setelah
             // tambah / edit / duplikat / hapus (halaman dimuat ulang) tidak kembali ke tab pertama & halaman 1
-            const STATE_KEY = 'dailyReport.state';
+            // (disimpan per halaman kategori, agar halaman tabel Alfa Grup & Corp Dan Retail tidak saling menimpa)
+            const STATE_KEY = 'dailyReport.state.' + <?= json_encode($kategoriAktif) ?>;
             let stateAwal = null;
             try {
                 stateAwal = JSON.parse(sessionStorage.getItem(STATE_KEY));
