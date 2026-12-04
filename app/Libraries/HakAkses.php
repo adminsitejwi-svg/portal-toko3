@@ -244,7 +244,7 @@ class HakAkses
             $kategori[] = $kategoriReport($p[2] ?? 0);
         } elseif (isset($anak[$aksi])) {
             $sub = $p[2] ?? '';
-            if ($sub === 'save') {
+            if ($sub === 'save' || $sub === 'hapus-terpilih') {
                 $reportId = $request->getPost('report_id');
             } elseif ($sub === 'update') {
                 $reportId = $reportDariAnak($anak[$aksi], $request->getPost('id'));

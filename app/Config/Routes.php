@@ -676,6 +676,9 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('HistoryReport/aktivasi/update', 'Aktivasi::update');
     $routes->get('HistoryReport/aktivasi/delete/(:num)', 'Aktivasi::delete/$1');
 
+    // Hapus banyak data Shift Handover sekaligus (checkbox Pilih Semua, kategori di HistoryReportModel::HAPUS_TERPILIH)
+    $routes->post('HistoryReport/(gangguan|followup|pengiriman|maintenance|catatan|aktivasi)/hapus-terpilih', 'HistoryReport::hapusTerpilih/$1');
+
     $routes->get('Interkoneksi', 'Interkoneksi::index');
     $routes->get('Interkoneksi/create', 'Interkoneksi::create');
     $routes->get('Interkoneksi/edit/(:num)', 'Interkoneksi::edit/$1');

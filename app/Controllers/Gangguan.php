@@ -41,6 +41,8 @@ class Gangguan extends BaseController
         $data = [
             'report'   => $report,
             'adaPengiriman' => $adaPengiriman,
+            // checkbox Pilih Semua + Hapus Terpilih di tiap tab (kategori di HistoryReportModel::HAPUS_TERPILIH)
+            'hapusTerpilih' => HistoryReportModel::bisaHapusTerpilih($report['kategori'] ?? null),
             'gangguan' => $this->gangguanModel
                 ->where('report_id', $reportId)
                 ->orderBy('id', 'DESC')

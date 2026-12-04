@@ -55,6 +55,14 @@ class HistoryReportModel extends BaseModel
         return ! in_array($kategori, self::TANPA_PENGIRIMAN, true);
     }
 
+    /** Kategori yang Shift Handover-nya punya checkbox Pilih Semua + Hapus Terpilih. */
+    public const HAPUS_TERPILIH = ['NOC Corp Dan Retail', 'NOC Alfa Grup'];
+
+    public static function bisaHapusTerpilih(?string $kategori): bool
+    {
+        return in_array($kategori, self::HAPUS_TERPILIH, true);
+    }
+
     /** Shift laporan => nomor shift di tabel jadwal_noc (Jadwal NOC). */
     public const SHIFT = [
         'Pagi'  => 1,

@@ -384,4 +384,59 @@ class HistoryReport extends BaseController
         return redirect()->to(HistoryReportModel::urlKategori($kategori))
             ->with('success', 'Data report berhasil dihapus.');
     }
+
+    /**
+     * Hapus banyak data Shift Handover sekaligus (checkbox Pilih Semua / pilih sendiri).
+     * POST HistoryReport/<tab>/hapus-terpilih : report_id + ids[]
+     * Hanya data milik report_id tsb yang dihapus; hak akses kategori dicek AuthFilter.
+     */
+    public function hapusTerpilih(string $tab)
+    {
+        $peta = [
+            'gangguan'    => [GangguanModel::class, 'gangguan', true],
+            'followup'    => [FollowUpModel::class, 'follow up', true],
+            'pengiriman'  => [PengirimanModel::class, 'pengiriman', true],
+            'maintenance' => [MaintenanceModel::class, 'maintenance', true],
+            'catatan'     => [CatatanModel::class, 'catatan', true],
+            'aktivasi'    => [AktivasiModel::class, 'aktivasi', false],
+        ];
+
+        $reportId = (int) $this->request->getPost('report_id');
+        $report   = $this->reportModel->find($reportId);
+        if (! isset($peta[$tab]) || ! $report) {
+            return redirect()->to(site_url('HistoryReport'))->with('error', 'Data report tidak ditemukan.');
+        }
+
+        $kembali = site_url('HistoryReport/gangguan/' . $reportId) . '?tab=' . $tab;
+        if (! HistoryReportModel::bisaHapusTerpilih($report['kategori'] ?? null)) {
+            return redirect()->to($kembali)->with('error', 'Hapus terpilih tidak tersedia untuk kategori ini.');
+        }
+
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($this->request->getPost('ids') ?? [])))));
+        if ($ids === []) {
+            return redirect()->to($kembali)->with('error', 'Belum ada data yang dipilih.');
+        }
+
+        [$kelas, $label, $berantai] = $peta[$tab];
+        $model  = new $kelas();
+        $jumlah = 0;
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+        foreach ($ids as $id) {
+            // baca ulang tiap baris: sambungRantai baris sebelumnya bisa mengubah rantai baris ini
+            $row = $model->where('report_id', $reportId)->find($id);
+            if (! $row) {
+                continue;
+            }
+            if ($berantai) {
+                $model->sambungRantai($row); // salinan di shift berikutnya tetap tersambung ke shift sebelumnya
+            }
+            $model->delete($id);
+            $jumlah++;
+        }
+        $db->transComplete();
+
+        return redirect()->to($kembali)->with('success', $jumlah . ' data ' . $label . ' berhasil dihapus.');
+    }
 }

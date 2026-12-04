@@ -344,6 +344,53 @@
             color: #bfc8d6;
         }
 
+        /* ===== PILIH SEMUA + HAPUS TERPILIH (kategori di HistoryReportModel::HAPUS_TERPILIH) ===== */
+        .ho-cek-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .ho-cek {
+            width: 16px;
+            height: 16px;
+            accent-color: #dc2626;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .rfo-page .ho-table tbody tr.ho-terpilih>td {
+            background: rgba(220, 38, 38, .07) !important;
+        }
+
+        .dark .rfo-page .ho-table tbody tr.ho-terpilih>td {
+            background: rgba(248, 113, 113, .12) !important;
+        }
+
+        .ho-hapus-terpilih {
+            background: #dc2626 !important;
+            border-color: #dc2626 !important;
+            color: #fff !important;
+        }
+
+        .ho-hapus-terpilih:hover {
+            background: #b91c1c !important;
+        }
+
+        .ho-hapus-terpilih[hidden] {
+            display: none !important;
+        }
+
+        .ho-hapus-terpilih .ho-jml {
+            background: rgba(255, 255, 255, .25);
+            border-radius: 999px;
+            padding: 0 7px;
+            font-size: 12px;
+            margin-left: 2px;
+        }
+
     </style>
     <link rel="stylesheet" href="<?= base_url('assets/theme/rfo.css') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/rfo.css') ?: '1' ?>">
     <script src="<?= base_url('assets/theme/rfo.js') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/rfo.js') ?: '1' ?>" defer></script>
@@ -826,7 +873,7 @@
                                 <tbody>
                                     <?php $no = 1; ?>
                                     <?php foreach ($gangguan as $row) : ?>
-                                        <tr>
+                                        <tr data-id="<?= (int) $row['id'] ?>">
                                             <td><?= $no++; ?></td>
                                             <td>
                                                 <button type="button"
@@ -927,7 +974,7 @@
                                 <tbody>
                                     <?php $no = 1; ?>
                                     <?php foreach ($followUp as $row) : ?>
-                                        <tr>
+                                        <tr data-id="<?= (int) $row['id'] ?>">
                                             <td><?= $no++; ?></td>
                                             <td>
                                                 <button type="button"
@@ -1025,7 +1072,7 @@
                                 <tbody>
                                     <?php $no = 1; ?>
                                     <?php foreach ($pengiriman as $row) : ?>
-                                        <tr>
+                                        <tr data-id="<?= (int) $row['id'] ?>">
                                             <td><?= $no++; ?></td>
                                             <td>
                                                 <button type="button"
@@ -1124,7 +1171,7 @@
                                 <tbody>
                                     <?php $no = 1; ?>
                                     <?php foreach ($maintenance as $row) : ?>
-                                        <tr>
+                                        <tr data-id="<?= (int) $row['id'] ?>">
                                             <td><?= $no++; ?></td>
                                             <td>
                                                 <button type="button"
@@ -1225,7 +1272,7 @@
                                 <tbody>
                                     <?php $no = 1; ?>
                                     <?php foreach ($aktivasi as $row) : ?>
-                                        <tr>
+                                        <tr data-id="<?= (int) $row['id'] ?>">
                                             <td><?= $no++; ?></td>
                                             <td>
                                                 <button type="button"
@@ -1325,7 +1372,7 @@
                                     <?php $no = 1; ?>
                                     <?php foreach ($catatan as $row) : ?>
                                         <?php $poin = \App\Models\CatatanModel::poin($row['catatan']); ?>
-                                        <tr>
+                                        <tr data-id="<?= (int) $row['id'] ?>">
                                             <td><?= $no++; ?></td>
                                             <td>
                                                 <button type="button"
@@ -2241,6 +2288,95 @@
 
 
     <script>
+        // ====== PILIH SEMUA + HAPUS TERPILIH (kategori di HistoryReportModel::HAPUS_TERPILIH) ======
+        const HAPUS_TERPILIH = <?= ! empty($hapusTerpilih) ? 'true' : 'false' ?>;
+
+        // checkbox di kolom No (indeks kolom lain tidak bergeser -> filter & export tetap)
+        function pasangCheckbox(tableId) {
+            const tbl = document.getElementById(tableId);
+            const th = tbl.querySelector('thead th');
+            th.innerHTML = '<label class="ho-cek-wrap" title="Pilih semua"><input type="checkbox" class="ho-cek ho-cek-semua"><span>No</span></label>';
+            tbl.querySelectorAll('tbody tr[data-id]').forEach(function(tr) {
+                const td = tr.cells[0];
+                const no = td.textContent.trim();
+                td.innerHTML = '<label class="ho-cek-wrap"><input type="checkbox" class="ho-cek ho-cek-baris" value="' + tr.dataset.id + '"><span class="ho-no"></span></label>';
+                td.querySelector('.ho-no').textContent = no;
+            });
+        }
+
+        function aktifkanHapusTerpilih(table, $panel) {
+            const tab = $panel.data('panel');
+            const $btn = $('<button type="button" class="rfo-btn ho-hapus-terpilih" hidden>' +
+                '<i class="ti ti-trash"></i> Hapus Terpilih <span class="ho-jml">0</span></button>');
+            $panel.find('.rfo-btn-blue').first().before($btn);
+            const $semua = $(table.table().header()).find('.ho-cek-semua');
+
+            // baris yang lolos filter/pencarian (semua halaman tabel)
+            const barisTampil = () => $(table.rows({
+                search: 'applied'
+            }).nodes());
+            const terpilih = () => barisTampil().find('.ho-cek-baris:checked');
+
+            function segarkan() {
+                const total = barisTampil().find('.ho-cek-baris').length;
+                const n = terpilih().length;
+                $semua.prop('checked', total > 0 && n === total).prop('indeterminate', n > 0 && n < total);
+                $btn.prop('hidden', n === 0).find('.ho-jml').text(n);
+                $(table.rows().nodes()).each(function() {
+                    this.classList.toggle('ho-terpilih', $(this).find('.ho-cek-baris').prop('checked'));
+                });
+            }
+
+            $semua.on('click', function(e) {
+                e.stopPropagation(); // jangan memicu urutkan kolom
+                barisTampil().find('.ho-cek-baris').prop('checked', this.checked);
+                segarkan();
+            });
+            $(table.table().header()).find('.ho-cek-wrap').on('click', e => e.stopPropagation());
+            $(table.table().body()).on('change', '.ho-cek-baris', segarkan);
+            table.on('search.dt', () => setTimeout(segarkan));
+
+            $btn.on('click', function() {
+                const ids = terpilih().map(function() {
+                    return this.value;
+                }).get();
+                if (!ids.length) return;
+                Swal.fire({
+                    title: 'Hapus ' + ids.length + ' Data?',
+                    text: 'Data terpilih yang dihapus tidak dapat dikembalikan.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc2626',
+                    cancelButtonColor: '#6b7280',
+                    confirmButtonText: 'Ya, Hapus ' + ids.length + ' Data!',
+                    cancelButtonText: 'Batal'
+                }).then(function(r) {
+                    if (!r.isConfirmed) return;
+                    const f = document.createElement('form');
+                    f.method = 'post';
+                    f.action = '<?= site_url('HistoryReport') ?>/' + tab + '/hapus-terpilih';
+                    const isi = {
+                        '<?= csrf_token() ?>': '<?= csrf_hash() ?>',
+                        report_id: '<?= (int) $report['id'] ?>'
+                    };
+                    Object.keys(isi).forEach(function(k) {
+                        f.insertAdjacentHTML('beforeend', '<input type="hidden">');
+                        f.lastChild.name = k;
+                        f.lastChild.value = isi[k];
+                    });
+                    ids.forEach(function(id) {
+                        f.insertAdjacentHTML('beforeend', '<input type="hidden" name="ids[]">');
+                        f.lastChild.value = id;
+                    });
+                    document.body.appendChild(f);
+                    f.submit();
+                });
+            });
+            segarkan();
+        }
+    </script>
+
+    <script>
         $(document).ready(function() {
             const exportConfig = {
                 exportOptions: {
@@ -2275,6 +2411,7 @@
             // Inisialisasi satu tabel beserta toolbar di panelnya
             function initTable(tableId, title, emptyText) {
                 const $panel = $('#' + tableId).closest('.ho-panel');
+                if (HAPUS_TERPILIH) pasangCheckbox(tableId);
 
                 const table = $('#' + tableId).DataTable({
                     pageLength: 10,
@@ -2340,10 +2477,13 @@
                         search: 'applied',
                         order: 'applied'
                     }).nodes().each(function(cell) {
-                        cell.innerHTML = ++i;
+                        const no = cell.querySelector('.ho-no'); // ada checkbox: ganti angkanya saja
+                        if (no) no.textContent = ++i;
+                        else cell.innerHTML = ++i;
                     });
                 });
                 table.draw();
+                if (HAPUS_TERPILIH) aktifkanHapusTerpilih(table, $panel);
 
                 // pindahkan kontrol bawaan DataTables ke toolbar panel ini
                 const $wrap = $('#' + tableId + '_wrapper');
