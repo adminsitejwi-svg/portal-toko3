@@ -30,6 +30,8 @@ if (session()->get('logged_in')) :
     // dan pengingat di halaman yang dipilih Administrator pada request tersebut.
     $tampilRequest = \App\Libraries\RequestForm::tersedia();
     $rqTertunda    = $tampilRequest ? \App\Libraries\RequestForm::tertunda((int) session()->get('user_id')) : [];
+    // jawaban yang menunggu approve / resolve dari akun ini sebagai penanggung jawab
+    $rqTugas       = $tampilRequest ? \App\Libraries\RequestForm::tugasPj((int) session()->get('user_id')) : 0;
     $rqPath        = strtolower(trim(uri_string(), '/'));
     $rqSegmen      = explode('/', $rqPath)[0] ?? '';
     // halaman request = segmen pertama (Alfamidi) atau path lengkap (HistoryReport/alfa-grup)
@@ -112,12 +114,12 @@ if (session()->get('logged_in')) :
                 if (!sb || sb.querySelector('a[href$="/Request" i]')) return;
                 var acuan = sb.querySelector('a[href$="/HakAkses" i]') || sb.querySelector('a[href$="/Logs" i]');
                 if (!acuan) return;
-                var jml = <?= count($rqTertunda) ?>;
+                var jml = <?= count($rqTertunda) + $rqTugas ?>;
                 var li = document.createElement('li');
                 li.innerHTML = '<a href="<?= site_url('Request') ?>" class="pc-link' +
                     ' flex items-center gap-3 px-6 py-2.5 text-[14px] hover:text-white">' +
                     '<span class="pc-micon w-5"><i class="ti ti-forms"></i></span><span>Request</span>' +
-                    (jml ? '<b class="rq-badge" title="Request yang belum diisi" style="margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center">' + jml + '</b>' : '') +
+                    (jml ? '<b class="rq-badge" title="Request yang belum diisi / menunggu approve &amp; resolve" style="margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center">' + jml + '</b>' : '') +
                     '</a>';
                 acuan.closest('li').after(li);
                 if (/\/Request(\/|$)/i.test(location.pathname)) {

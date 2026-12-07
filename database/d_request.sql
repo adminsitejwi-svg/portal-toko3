@@ -53,3 +53,30 @@ CREATE TABLE IF NOT EXISTS `d_request_jawaban` (
   UNIQUE KEY `uq_request_jawaban` (`request_id`, `user_id`),
   KEY `idx_request_jawaban_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- =====================================================================
+--  UPDATE 2026-12-07 : alur APPROVAL
+--  Jalankan SEKALI di database yang sudah punya 3 tabel di atas.
+--
+--  - Request hanya terlihat / bisa diubah / dihapus oleh Administrator yang membuatnya
+--    (request lama tanpa created_by tetap bisa dikelola semua Administrator).
+--  - Setelah request DITUTUP, pembuat memilih PENANGGUNG JAWAB lewat pop-up (hanya akun role Administrator).
+--  - Alur jawaban (hanya saat request ditutup): terkirim (Menunggu approval) -> diproses (Approve) / dibatalkan -> selesai (Resolved).
+--    Pembuat memantau semua status.
+-- =====================================================================
+
+ALTER TABLE `d_request_jawaban`
+  MODIFY `status` ENUM('terkirim','disetujui','revisi','diproses','selesai','dibatalkan') NOT NULL DEFAULT 'terkirim',
+  ADD COLUMN `approve_at`   DATETIME NULL AFTER `direview_oleh`,
+  ADD COLUMN `approve_oleh` INT UNSIGNED NULL AFTER `approve_at`,
+  ADD COLUMN `selesai_at`   DATETIME NULL AFTER `approve_oleh`,
+  ADD COLUMN `selesai_oleh` INT UNSIGNED NULL AFTER `selesai_at`;
+
+CREATE TABLE IF NOT EXISTS `d_request_pj` (
+  `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `request_id` INT UNSIGNED NOT NULL,
+  `user_id`    INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_request_pj` (`request_id`, `user_id`),
+  KEY `idx_request_pj_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

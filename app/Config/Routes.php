@@ -87,7 +87,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
 
     // Request (Informasi > Request, di bawah Hak Akses) — form buatan Administrator, lihat database/d_request.sql
     // Request, Request/isi, Request/kirim, Request/file : semua akun (hanya request yang ditujukan ke akunnya)
-    // Request/kelola/... : khusus Administrator (app/Config/HakAkses.php -> $khususAdmin)
+    // Request/kelola/... : khusus Administrator (app/Config/HakAkses.php -> $khususAdmin), hanya request buatannya sendiri
+    // Request/tangani/... : penanggung jawab request (dicek di controller)
     $routes->get('Request', 'RequestForm::index');
     $routes->get('Request/isi/(:num)', 'RequestForm::isi/$1');
     $routes->post('Request/kirim/(:num)', 'RequestForm::kirim/$1');
@@ -99,6 +100,10 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('Request/kelola/status/(:num)', 'RequestForm::status/$1');
     $routes->get('Request/kelola/jawaban/(:num)', 'RequestForm::jawaban/$1');
     $routes->post('Request/kelola/review', 'RequestForm::review');
+    // penanggung jawab (akun role Administrator, dipilih pembuat setelah request ditutup): Approve -> Resolved / Batalkan
+    $routes->post('Request/kelola/pj/(:num)', 'RequestForm::pilihPj/$1');
+    $routes->get('Request/tangani/(:num)', 'RequestForm::tangani/$1');
+    $routes->post('Request/tangani/proses', 'RequestForm::proses');
 
 
     // DC

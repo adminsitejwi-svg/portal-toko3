@@ -12,6 +12,13 @@ use Config\HakAkses as HakAksesConfig;
  * Administrator  : membuat request berbentuk form (seperti Google Form), memilih akun yang
  *                  boleh mengisi + halaman sidebar terkait, melihat & me-review jawaban.
  *                  Semua URL "Request/kelola/..." khusus Administrator (Config\HakAkses::$khususAdmin).
+ *                  Request HANYA terlihat / bisa diubah / dihapus oleh Administrator yang membuatnya
+ *                  (request lama tanpa created_by tetap bisa dikelola semua Administrator).
+ * Penanggung jawab: akun role Administrator yang dipilih pembuat SETELAH request ditutup (pop-up di Kelola Request).
+ *                  Alur jawaban: Menunggu approval -> Approve (Diproses) / Batalkan -> Resolved,
+ *                  hanya bisa saat request berstatus ditutup.
+ *                  Bisa satu per satu atau centang banyak / pilih semua (Request/tangani/...).
+ *                  Pembuat memantau semua status dari halaman jawaban.
  * Akun lain      : hanya melihat & mengisi request yang ditujukan ke akunnya.
  *
  * Tabel: database/d_request.sql
@@ -56,6 +63,9 @@ class RequestForm extends BaseController
             'isAdmin'      => $this->isAdmin(),
             'saya'         => [],
             'kelola'       => [],
+            'tugas'        => [],
+            'approval'     => RF::approvalTersedia(),
+            'akunAdmin'    => [],
         ];
 
         if (!$data['tersedia']) {
@@ -89,10 +99,18 @@ class RequestForm extends BaseController
                 $terisi[(int) $r['request_id']][$r['status']] = (int) $r['n'];
             }
 
+            // hanya request buatan akun ini (request lama tanpa pembuat: semua Administrator)
             $kelola = $db->table('d_request r')
                 ->select('r.*, l.username AS pembuat')
                 ->join('login l', 'l.id = r.created_by', 'left')
+                ->groupStart()->where('r.created_by', $uid)->orWhere('r.created_by IS NULL')->groupEnd()
                 ->orderBy('r.created_at', 'DESC')->get()->getResultArray();
+
+            $pj = $data['approval'] && $kelola ? $this->namaPj(array_map('intval', array_column($kelola, 'id'))) : [];
+            // pilihan penanggung jawab di pop-up: hanya akun role Administrator
+            $data['akunAdmin'] = $data['approval'] && $kelola
+                ? array_values(array_filter($this->daftarAkun(), static fn ($a) => $a['semua']))
+                : [];
 
             foreach ($kelola as &$r) {
                 $id               = (int) $r['id'];
@@ -100,10 +118,37 @@ class RequestForm extends BaseController
                 $r['jml_status']  = $terisi[$id] ?? [];
                 $r['jml_terisi']  = array_sum($r['jml_status']);
                 $r['jml_isian']   = count(array_filter(RF::fields($r['fields']), static fn ($f) => ($f['tipe'] ?? '') !== 'bagian'));
+                $r['pj']          = $pj[$id] ?? [];
             }
             unset($r);
 
             $data['kelola'] = $kelola;
+        }
+
+        // request yang akun ini tangani sebagai penanggung jawab (approve / batalkan / resolved)
+        if ($data['approval'] && $data['isAdmin']) {
+            $tugas = $db->table('d_request_pj p')
+                ->select('r.id, r.judul, r.deskripsi, r.halaman, r.batas_waktu, r.status, l.username AS pembuat')
+                ->join('d_request r', 'r.id = p.request_id', 'inner')
+                ->join('login l', 'l.id = r.created_by', 'left')
+                ->where('p.user_id', $uid)
+                ->orderBy('r.created_at', 'DESC')->get()->getResultArray();
+
+            if ($tugas) {
+                $jml = [];
+                foreach ($db->table('d_request_jawaban j')
+                    ->select('j.request_id, j.status, COUNT(*) n')
+                    ->join('d_request_target t', 't.request_id = j.request_id AND t.user_id = j.user_id', 'inner')
+                    ->whereIn('j.request_id', array_map('intval', array_column($tugas, 'id')))
+                    ->groupBy('j.request_id, j.status')->get()->getResultArray() as $r) {
+                    $jml[(int) $r['request_id']][$r['status']] = (int) $r['n'];
+                }
+                foreach ($tugas as &$r) {
+                    $r['jml_status'] = $jml[(int) $r['id']] ?? [];
+                }
+                unset($r);
+            }
+            $data['tugas'] = $tugas;
         }
 
         return view('RequestForm/index', $data);
@@ -118,9 +163,9 @@ class RequestForm extends BaseController
 
     public function ubah($id)
     {
-        $req = $this->ambil((int) $id);
+        $req = $this->ambilMilik((int) $id);
         if (!$req) {
-            return redirect()->to(site_url('Request'))->with('error', 'Request tidak ditemukan.');
+            return $this->bukanMilik();
         }
 
         return $this->formBuilder($req);
@@ -211,10 +256,10 @@ class RequestForm extends BaseController
 
         $db   = $this->db();
         $id   = (int) $this->request->getPost('id');
-        $lama = $id ? $this->ambil($id) : null;
+        $lama = $id ? $this->ambilMilik($id) : null;
 
         if ($id && !$lama) {
-            return redirect()->to(site_url('Request'))->with('error', 'Request tidak ditemukan.');
+            return $this->bukanMilik();
         }
 
         $judul     = trim((string) $this->request->getPost('judul'));
@@ -400,13 +445,16 @@ class RequestForm extends BaseController
             return $this->belumSiap();
         }
 
-        $req = $this->ambil((int) $id);
+        $req = $this->ambilMilik((int) $id);
         if (!$req) {
-            return redirect()->to(site_url('Request') . '#kelola')->with('error', 'Request tidak ditemukan.');
+            return $this->bukanMilik();
         }
 
         $db = $this->db();
         $db->transStart();
+        if (RF::approvalTersedia()) {
+            $db->table('d_request_pj')->where('request_id', $req['id'])->delete();
+        }
         $db->table('d_request_jawaban')->where('request_id', $req['id'])->delete();
         $db->table('d_request_target')->where('request_id', $req['id'])->delete();
         $db->table('d_request')->where('id', $req['id'])->delete();
@@ -428,9 +476,9 @@ class RequestForm extends BaseController
             return $this->belumSiap();
         }
 
-        $req = $this->ambil((int) $id);
+        $req = $this->ambilMilik((int) $id);
         if (!$req) {
-            return redirect()->to(site_url('Request') . '#kelola')->with('error', 'Request tidak ditemukan.');
+            return $this->bukanMilik();
         }
 
         $baru = $req['status'] === 'aktif' ? 'ditutup' : 'aktif';
@@ -450,11 +498,17 @@ class RequestForm extends BaseController
             return $this->belumSiap();
         }
 
-        $req = $this->ambil((int) $id);
+        $req = $this->ambilMilik((int) $id);
         if (!$req) {
-            return redirect()->to(site_url('Request') . '#kelola')->with('error', 'Request tidak ditemukan.');
+            return $this->bukanMilik();
         }
 
+        return $this->halamanJawaban($req, 'kelola');
+    }
+
+    /** Halaman jawaban: pembuat ($mode 'kelola', memantau) atau penanggung jawab ($mode 'tangani') */
+    private function halamanJawaban(array $req, string $mode)
+    {
         $db = $this->db();
 
         $target = $db->table('d_request_target t')
@@ -463,10 +517,15 @@ class RequestForm extends BaseController
             ->where('t.request_id', $req['id'])
             ->orderBy('l.username', 'ASC')->get()->getResultArray();
 
+        $approval = RF::approvalTersedia();
         $jawaban = $db->table('d_request_jawaban j')
-            ->select('j.*, l.username, r.username AS reviewer')
+            ->select('j.*, l.username, r.username AS reviewer' . ($approval ? ', a.username AS approver, s.username AS resolver' : ''))
             ->join('login l', 'l.id = j.user_id', 'left')
-            ->join('login r', 'r.id = j.direview_oleh', 'left')
+            ->join('login r', 'r.id = j.direview_oleh', 'left');
+        if ($approval) {
+            $jawaban->join('login a', 'a.id = j.approve_oleh', 'left')->join('login s', 's.id = j.selesai_oleh', 'left');
+        }
+        $jawaban = $jawaban
             ->where('j.request_id', $req['id'])
             ->orderBy('j.dikirim_at', 'DESC')->get()->getResultArray();
 
@@ -479,8 +538,18 @@ class RequestForm extends BaseController
         }
         unset($j);
 
+        $pj = $approval ? ($this->namaPj([(int) $req['id']])[(int) $req['id']] ?? []) : [];
+
         return view('RequestForm/jawaban', [
-            'judulHalaman' => 'Jawaban Request',
+            'judulHalaman' => $mode === 'tangani' ? 'Approval Request' : 'Jawaban Request',
+            'mode'         => $mode,
+            'pemilik'      => $this->pemilik($req),
+            'bisaTangani'  => $req['status'] === 'ditutup' && $this->isPj((int) $req['id']),
+            'approval'     => $approval,
+            'pj'           => $pj,
+            'pembuat'      => $req['created_by']
+                ? ($db->table('login')->select('username')->where('id', $req['created_by'])->get()->getRowArray()['username'] ?? '-')
+                : '-',
             'req'          => $req,
             'fields'       => RF::fields($req['fields']),
             'jawaban'      => $jawaban,
@@ -504,6 +573,9 @@ class RequestForm extends BaseController
         if (!$j || !in_array($status, ['terkirim', 'disetujui', 'revisi'], true)) {
             return redirect()->back()->with('error', 'Jawaban tidak ditemukan.');
         }
+        if (!$this->ambilMilik((int) $j['request_id'])) {
+            return $this->bukanMilik();
+        }
         if ($status === 'revisi' && $catatan === '') {
             return redirect()->back()->with('error', 'Tulis catatan revisi supaya pengisi tahu apa yang harus diperbaiki.');
         }
@@ -519,6 +591,150 @@ class RequestForm extends BaseController
 
         return redirect()->to(site_url('Request/kelola/jawaban/' . $j['request_id']))
             ->with('success', 'Jawaban ' . $pesan . '.');
+    }
+
+    /* ======================= PENANGGUNG JAWAB (APPROVAL) ======================= */
+
+    /**
+     * Pembuat memilih penanggung jawab lewat pop-up (POST Request/kelola/pj/<id>).
+     * Hanya bisa saat request sudah DITUTUP, dan hanya akun role Administrator.
+     */
+    public function pilihPj($id)
+    {
+        if (!RF::approvalTersedia()) {
+            return redirect()->to(site_url('Request'))
+                ->with('error', 'Jalankan blok UPDATE 2026-12-07 di database/d_request.sql dulu.');
+        }
+
+        $req = $this->ambilMilik((int) $id);
+        if (!$req) {
+            return $this->bukanMilik();
+        }
+        if ($req['status'] !== 'ditutup') {
+            return redirect()->to(site_url('Request') . '#kelola')
+                ->with('error', 'Tutup (kunci) request "' . $req['judul'] . '" dulu sebelum memilih penanggung jawab.');
+        }
+
+        $idAdmin = array_column(array_filter($this->daftarAkun(), static fn ($a) => $a['semua']), 'id');
+        $pilih   = array_values(array_unique(array_intersect(
+            array_map('intval', (array) ($this->request->getPost('pj') ?? [])),
+            $idAdmin
+        )));
+
+        $db = $this->db();
+        $db->transStart();
+        $db->table('d_request_pj')->where('request_id', $req['id'])->delete();
+        if ($pilih) {
+            $db->table('d_request_pj')->insertBatch(array_map(
+                static fn ($u) => ['request_id' => $req['id'], 'user_id' => $u],
+                $pilih
+            ));
+        }
+        $db->transComplete();
+
+        return redirect()->to(site_url('Request') . '#kelola')->with('success', $pilih
+            ? count($pilih) . ' penanggung jawab untuk "' . $req['judul'] . '" disimpan.'
+            : 'Penanggung jawab untuk "' . $req['judul'] . '" dikosongkan.');
+    }
+
+    /** Halaman approval untuk penanggung jawab */
+    public function tangani($id)
+    {
+        $req = RF::approvalTersedia() ? $this->ambil((int) $id) : null;
+        if (!$req || !$this->isPj((int) $req['id'])) {
+            return $this->bukanPj();
+        }
+
+        return $this->halamanJawaban($req, 'tangani');
+    }
+
+    /**
+     * Approve / Batalkan / Resolved / Buka lagi untuk satu atau banyak jawaban sekaligus
+     * (POST Request/tangani/proses: request_id, jawaban_id[], aksi, catatan).
+     */
+    public function proses()
+    {
+        $db  = $this->db();
+        $rid = (int) $this->request->getPost('request_id');
+        $req = RF::approvalTersedia() ? $this->ambil($rid) : null;
+        if (!$req || !$this->isPj((int) $req['id'])) {
+            return $this->bukanPj();
+        }
+
+        $kembali = site_url(($this->request->getPost('dari') === 'kelola' && $this->pemilik($req)
+            ? 'Request/kelola/jawaban/' : 'Request/tangani/') . $req['id']);
+
+        if ($req['status'] !== 'ditutup') {
+            return redirect()->to($kembali)->with('error', 'Request ini dibuka kembali. Approve / Resolved / Batalkan hanya bisa saat request ditutup.');
+        }
+
+        $aksi    = (string) $this->request->getPost('aksi');
+        $catatan = trim((string) $this->request->getPost('catatan'));
+        $ids     = array_values(array_unique(array_filter(array_map('intval', (array) ($this->request->getPost('jawaban_id') ?? [])))));
+
+        // aksi => [status asal yang boleh, status tujuan]
+        $aturan = [
+            'approve' => [['terkirim'], 'diproses'],
+            'batal'   => [['terkirim', 'diproses'], 'dibatalkan'],
+            'resolve' => [['diproses'], 'selesai'],
+            'buka'    => [['diproses', 'selesai', 'dibatalkan'], 'terkirim'],
+        ];
+        if (!isset($aturan[$aksi])) {
+            return redirect()->to($kembali)->with('error', 'Aksi tidak dikenal.');
+        }
+        if (!$ids) {
+            return redirect()->to($kembali)->with('error', 'Centang minimal satu jawaban.');
+        }
+        if ($aksi === 'batal' && $catatan === '') {
+            return redirect()->to($kembali)->with('error', 'Tulis alasan pembatalan supaya pengisi tahu.');
+        }
+
+        [$asal, $tujuan] = $aturan[$aksi];
+
+        // hanya jawaban dari akun yang masih jadi pengisi request ini, dengan status asal yang sesuai
+        $cocok = array_map('intval', array_column($db->table('d_request_jawaban j')->select('j.id')
+            ->join('d_request_target t', 't.request_id = j.request_id AND t.user_id = j.user_id', 'inner')
+            ->where('j.request_id', $req['id'])->whereIn('j.id', $ids)->whereIn('j.status', $asal)
+            ->get()->getResultArray(), 'id'));
+
+        $lewati = count($ids) - count($cocok);
+        $nama   = ['approve' => 'di-approve', 'batal' => 'dibatalkan', 'resolve' => 'ditandai Resolved', 'buka' => 'dikembalikan ke Menunggu approval'][$aksi];
+
+        if (!$cocok) {
+            $syarat = ['approve' => 'Menunggu approval', 'batal' => 'Menunggu approval / Diproses', 'resolve' => 'Diproses (sudah di-approve)', 'buka' => 'Diproses / Resolved / Dibatalkan'][$aksi];
+
+            return redirect()->to($kembali)->with('error', 'Tidak ada jawaban yang bisa ' . $nama . '. Hanya untuk jawaban berstatus ' . $syarat . '.');
+        }
+
+        $sekarang = date('Y-m-d H:i:s');
+        $uid      = $this->userId() ?: null;
+        $ubah     = ['status' => $tujuan, 'direview_at' => $sekarang, 'direview_oleh' => $uid];
+
+        switch ($aksi) {
+            case 'approve':
+                $ubah += ['approve_at' => $sekarang, 'approve_oleh' => $uid];
+                if ($catatan !== '') {
+                    $ubah['catatan_admin'] = $catatan;
+                }
+                break;
+            case 'resolve':
+                $ubah += ['selesai_at' => $sekarang, 'selesai_oleh' => $uid];
+                if ($catatan !== '') {
+                    $ubah['catatan_admin'] = $catatan;
+                }
+                break;
+            case 'batal':
+                $ubah['catatan_admin'] = $catatan;
+                break;
+            case 'buka':
+                $ubah += ['approve_at' => null, 'approve_oleh' => null, 'selesai_at' => null, 'selesai_oleh' => null, 'catatan_admin' => null];
+                break;
+        }
+
+        $db->table('d_request_jawaban')->whereIn('id', $cocok)->update($ubah);
+
+        return redirect()->to($kembali)->with('success', count($cocok) . ' jawaban ' . $nama . '.'
+            . ($lewati ? ' ' . $lewati . ' dilewati karena statusnya tidak sesuai.' : ''));
     }
 
     /* ======================= PENGISI ======================= */
@@ -537,7 +753,7 @@ class RequestForm extends BaseController
         }
 
         $target = $this->isTarget((int) $req['id'], $uid);
-        if (!$target && !$this->isAdmin()) {
+        if (!$target && !$this->pemilik($req) && !$this->isPj((int) $req['id'])) {
             return redirect()->to(site_url('Request'))->with('error', 'Request ini tidak ditujukan untuk akun Anda.');
         }
 
@@ -754,7 +970,7 @@ class RequestForm extends BaseController
             ->with('success', 'Jawaban untuk "' . $req['judul'] . '" berhasil dikirim.');
     }
 
-    /** Unduh file jawaban (pemilik jawaban atau Administrator) */
+    /** Unduh file jawaban (pemilik jawaban, pembuat request, atau penanggung jawab) */
     public function file($jawabanId, $fid)
     {
         if (!RF::tersedia()) {
@@ -762,7 +978,9 @@ class RequestForm extends BaseController
         }
 
         $j = $this->db()->table('d_request_jawaban')->where('id', (int) $jawabanId)->get()->getRowArray();
-        if (!$j || ((int) $j['user_id'] !== $this->userId() && !$this->isAdmin())) {
+        if (!$j || ((int) $j['user_id'] !== $this->userId()
+            && !$this->ambilMilik((int) $j['request_id'])
+            && !$this->isPj((int) $j['request_id']))) {
             return redirect()->to(site_url('Request'))->with('error', 'File tidak ditemukan.');
         }
 
@@ -802,6 +1020,69 @@ class RequestForm extends BaseController
         return $this->db()->table('d_request')->where('id', $id)->get()->getRowArray() ?: null;
     }
 
+    /** Administrator pembuat request (request lama tanpa pembuat: semua Administrator) */
+    private function pemilik(array $req): bool
+    {
+        if (!$this->isAdmin()) {
+            return false;
+        }
+
+        return empty($req['created_by']) || (int) $req['created_by'] === $this->userId();
+    }
+
+    /** Request milik akun yang login, null bila tidak ada / buatan Administrator lain */
+    private function ambilMilik(int $id): ?array
+    {
+        $req = $this->ambil($id);
+
+        return $req && $this->pemilik($req) ? $req : null;
+    }
+
+    private function bukanMilik()
+    {
+        return redirect()->to(site_url('Request') . '#kelola')
+            ->with('error', 'Request tidak ditemukan atau bukan buatan akun Anda.');
+    }
+
+    /** Akun yang login adalah penanggung jawab request ini (dan masih role Administrator) */
+    private function isPj(int $requestId): bool
+    {
+        $uid = $this->userId();
+
+        return $uid > 0 && RF::approvalTersedia() && $this->isAdmin() && $this->db()->table('d_request_pj')
+            ->where('request_id', $requestId)->where('user_id', $uid)->countAllResults() > 0;
+    }
+
+    private function bukanPj()
+    {
+        return redirect()->to(site_url('Request') . '#tugas')
+            ->with('error', 'Request tidak ditemukan atau akun Anda bukan penanggung jawab request ini.');
+    }
+
+    /**
+     * Nama penanggung jawab per request.
+     *
+     * @param list<int> $ids
+     * @return array<int, list<array{user_id:int, username:?string}>>
+     */
+    private function namaPj(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($this->db()->table('d_request_pj p')
+            ->select('p.request_id, p.user_id, l.username')
+            ->join('login l', 'l.id = p.user_id', 'left')
+            ->whereIn('p.request_id', $ids)
+            ->orderBy('l.username', 'ASC')->get()->getResultArray() as $r) {
+            $out[(int) $r['request_id']][] = ['user_id' => (int) $r['user_id'], 'username' => $r['username']];
+        }
+
+        return $out;
+    }
+
     private function isTarget(int $requestId, int $userId): bool
     {
         return $userId > 0 && $this->db()->table('d_request_target')
@@ -825,6 +1106,13 @@ class RequestForm extends BaseController
         }
         if ($jawaban['status'] === 'disetujui') {
             return [false, 'Jawaban Anda sudah disetujui Administrator.'];
+        }
+        if (in_array($jawaban['status'], ['diproses', 'selesai', 'dibatalkan'], true)) {
+            return [false, [
+                'diproses'   => 'Permintaan Anda sudah di-approve dan sedang dikerjakan.',
+                'selesai'    => 'Permintaan Anda sudah Resolved.',
+                'dibatalkan' => 'Permintaan Anda dibatalkan.',
+            ][$jawaban['status']]];
         }
         if ((int) $req['boleh_ubah'] === 1) {
             return [true, ''];

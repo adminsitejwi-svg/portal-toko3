@@ -61,6 +61,10 @@ $no   = 0;
             <div class="rq-alert ok"><i class="ti ti-circle-check"></i>
                 <div><b>Jawaban Anda sudah disetujui.</b><?php if ($jawaban['catatan_admin']) : ?><br><?= nl2br(esc($jawaban['catatan_admin'])) ?><?php endif; ?></div>
             </div>
+        <?php elseif (in_array($sj, ['diproses', 'selesai', 'dibatalkan'], true)) : ?>
+            <div class="rq-alert <?= ['diproses' => 'warn', 'selesai' => 'ok', 'dibatalkan' => 'err'][$sj] ?>"><i class="ti <?= ['diproses' => 'ti-progress', 'selesai' => 'ti-circle-check', 'dibatalkan' => 'ti-circle-x'][$sj] ?>"></i>
+                <div><b><?= ['diproses' => 'Permintaan Anda sudah di-approve dan sedang dikerjakan.', 'selesai' => 'Permintaan Anda sudah Resolved.', 'dibatalkan' => 'Permintaan Anda dibatalkan.'][$sj] ?></b><?php if ($jawaban['catatan_admin']) : ?><br><?= nl2br(esc($jawaban['catatan_admin'])) ?><?php endif; ?></div>
+            </div>
         <?php elseif ($baca && !$pratinjau) : ?>
             <div class="rq-alert info"><i class="ti ti-info-circle"></i> <?= esc($alasan) ?></div>
         <?php elseif ($sj === 'terkirim') : ?>
