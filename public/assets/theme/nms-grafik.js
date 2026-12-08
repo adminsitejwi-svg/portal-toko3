@@ -37,10 +37,29 @@
         }
     };
 
-    // legenda: potongan garis warna + nama
-    function legenda(c) {
+    // angka ringkas tiap seri untuk legenda: nilai terakhir, min, rata-rata, maks (null diabaikan)
+    function ringkas(data) {
+        const v = (data || []).map(x => x && typeof x === 'object' ? x.y : x).filter(x => typeof x === 'number' && isFinite(x));
+        if (!v.length) return null;
+        let min = v[0], maks = v[0], jml = 0;
+        v.forEach(x => { if (x < min) min = x; if (x > maks) maks = x; jml += x; });
+        return { akhir: v[v.length - 1], min: min, rata: jml / v.length, maks: maks };
+    }
+
+    // teks legenda: nama + angka; makin sempit grafik, makin ringkas teksnya (Screen 4x4, HP)
+    function teksLegenda(c, s, f) {
+        const r = ringkas(s.data);
+        if (!r || !f) return s.label;
+        const lebar = c.width / (c.data.datasets.length || 1);
+        if (lebar >= 380) return s.label + '    Last: ' + f(r.akhir) + '    Min: ' + f(r.min) + '    Avg: ' + f(r.rata) + '    Max: ' + f(r.maks);
+        if (lebar >= 250) return s.label + '   Last: ' + f(r.akhir) + '   Avg: ' + f(r.rata) + '   Max: ' + f(r.maks);
+        return s.label + ': ' + f(r.akhir) + ' (Max ' + f(r.maks) + ')';
+    }
+
+    // legenda: potongan garis warna + nama + angka
+    function legenda(c, fmtY) {
         return c.data.datasets.map((s, i) => ({
-            text: s.label, datasetIndex: i, hidden: !c.isDatasetVisible(i), fontColor: T.teks,
+            text: teksLegenda(c, s, fmtY), datasetIndex: i, hidden: !c.isDatasetVisible(i), fontColor: T.teks,
             pointStyle: 'line', strokeStyle: s.borderColor, fillStyle: s.borderColor, lineWidth: 3
         }));
     }
@@ -88,7 +107,7 @@
                 plugins: {
                     legend: {
                         position: 'bottom', align: 'center',
-                        labels: { usePointStyle: true, pointStyleWidth: 20, padding: 14, font: { size: 11 }, generateLabels: legenda }
+                        labels: { usePointStyle: true, pointStyleWidth: 20, padding: 14, font: { size: 11 }, generateLabels: c => legenda(c, fmtY) }
                     },
                     tooltip: {
                         backgroundColor: T.tooltip, borderColor: T.batas, borderWidth: 1, titleColor: T.teks, bodyColor: T.kuat,
