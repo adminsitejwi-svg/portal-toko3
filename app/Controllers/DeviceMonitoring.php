@@ -156,12 +156,12 @@ class DeviceMonitoring extends BaseController
     }
 
     // Tes koneksi SNMP dari form (POST DeviceMonitoring/test, JSON); tidak menyimpan apa pun.
-    // Community kosong saat edit = pakai community yang tersimpan.
+    // Community kosong saat edit = pakai community yang tersimpan; "Otomatis" = coba semua COMMUNITY_PILIHAN.
     public function test()
     {
         $ip        = trim((string) $this->request->getPost('ip_address'));
         $port      = (int) $this->request->getPost('snmp_port');
-        $community = (string) $this->request->getPost('snmp_community');
+        $community = $this->communityForm();
         $id        = (int) $this->request->getPost('id');
 
         if (! filter_var($ip, FILTER_VALIDATE_IP)) {
@@ -170,14 +170,23 @@ class DeviceMonitoring extends BaseController
         if ($port < 1 || $port > 65535) {
             return $this->response->setJSON(['ok' => false, 'pesan' => 'SNMP Port harus 1 - 65535.']);
         }
-        if ($community === '' && $id && $this->tabelSiap() && ($lama = $this->model->find($id))) {
-            $community = DeviceMonitoringModel::dekripsi($lama['snmp_community']);
+        $ketemu = null; // community hasil pencarian otomatis (dikirim balik agar form langsung memilihnya)
+        if ($community === self::OTOMATIS) {
+            $cari = DeviceMonitoringModel::cariCommunity($ip, $port);
+            if ($cari['community'] === null) {
+                return $this->response->setJSON(['ok' => false, 'pesan' => 'Tidak ada community (' . implode(', ', DeviceMonitoringModel::COMMUNITY_PILIHAN) . ') yang membalas. ' . $cari['hasil']['error']]);
+            }
+            $ketemu = $cari['community'];
+            $hasil  = $cari['hasil'];
+        } else {
+            if ($community === '' && $id && $this->tabelSiap() && ($lama = $this->model->find($id))) {
+                $community = DeviceMonitoringModel::dekripsi($lama['snmp_community']);
+            }
+            if ($community === '') {
+                return $this->response->setJSON(['ok' => false, 'pesan' => 'SNMP Community wajib diisi.']);
+            }
+            $hasil = DeviceMonitoringModel::cekSnmp($ip, $port, $community);
         }
-        if ($community === '') {
-            return $this->response->setJSON(['ok' => false, 'pesan' => 'SNMP Community wajib diisi.']);
-        }
-
-        $hasil = DeviceMonitoringModel::cekSnmp($ip, $port, $community);
         if (! $hasil['ok']) {
             return $this->response->setJSON(['ok' => false, 'pesan' => $hasil['error']]);
         }
@@ -185,8 +194,9 @@ class DeviceMonitoring extends BaseController
         $v = $hasil['nilai'];
 
         return $this->response->setJSON([
-            'ok'    => true,
-            'pesan' => 'Terhubung lewat SNMP v2c (' . $hasil['ms'] . ' ms).',
+            'ok'        => true,
+            'pesan'     => 'Terhubung lewat SNMP v2c (' . $hasil['ms'] . ' ms)' . ($ketemu !== null ? ' dengan community ' . $ketemu : '') . '.',
+            'community' => $ketemu,
             'info'  => [
                 'sysName'     => is_string($v['sysName'] ?? null) ? $v['sysName'] : '-',
                 'sysDescr'    => is_string($v['sysDescr'] ?? null) ? mb_substr($v['sysDescr'], 0, 300) : '-',
@@ -198,6 +208,50 @@ class DeviceMonitoring extends BaseController
     }
 
     // ================= SIMPAN / UBAH / HAPUS =================
+
+    /** Nilai pilihan "Otomatis" di dropdown SNMP Community. */
+    private const OTOMATIS = '__otomatis__';
+
+    /**
+     * Community dari form: dropdown snmp_community_pilih (preset / Otomatis / Isi Manual / tetap).
+     * Hasil: community, self::OTOMATIS, atau '' (tidak diubah / kosong).
+     */
+    private function communityForm(): string
+    {
+        $pilih = (string) $this->request->getPost('snmp_community_pilih');
+        if ($pilih === 'otomatis') {
+            return self::OTOMATIS;
+        }
+        if (in_array($pilih, DeviceMonitoringModel::COMMUNITY_PILIHAN, true)) {
+            return $pilih;
+        }
+        if ($pilih === 'tetap') {
+            return '';
+        }
+
+        // Isi Manual (atau form lama tanpa dropdown)
+        return (string) $this->request->getPost('snmp_community');
+    }
+
+    /**
+     * Pilihan Otomatis saat simpan: cari community yang membalas. Bila tidak ada yang membalas
+     * (perangkat mati / SNMP belum aktif) disimpan community bawaan; $catatan berisi keterangannya.
+     */
+    private function communityOtomatis(array $f, string &$catatan): string
+    {
+        if (! $f['snmp_enabled'] || $f['snmp_version'] !== 'v2c') {
+            return DeviceMonitoringModel::COMMUNITY_DEFAULT;
+        }
+        $cari = DeviceMonitoringModel::cariCommunity($f['ip_address'], (int) $f['snmp_port']);
+        if ($cari['community'] !== null) {
+            $catatan = ' Community terdeteksi: ' . $cari['community'] . '.';
+
+            return $cari['community'];
+        }
+        $catatan = ' Tidak ada community (' . implode(', ', DeviceMonitoringModel::COMMUNITY_PILIHAN) . ') yang membalas, sementara disimpan ' . DeviceMonitoringModel::COMMUNITY_DEFAULT . '.';
+
+        return DeviceMonitoringModel::COMMUNITY_DEFAULT;
+    }
 
     // Pilihan + "Other" (isian manual): kembalikan nilai yang disimpan
     private function pilihan(string $kolom, array $opsi): string
@@ -304,10 +358,15 @@ class DeviceMonitoring extends BaseController
             return $this->tabelBelumAda();
         }
         $f         = $this->collectFields();
-        $community = (string) $this->request->getPost('snmp_community');
+        $community = $this->communityForm();
 
         if ($error = $this->validasi($f, $community, false)) {
             return redirect()->back()->withInput()->with('error', $error);
+        }
+
+        $catatan = '';
+        if ($community === self::OTOMATIS) {
+            $community = $this->communityOtomatis($f, $catatan);
         }
 
         $f['snmp_port']        = (int) $f['snmp_port'];
@@ -325,7 +384,7 @@ class DeviceMonitoring extends BaseController
         }
 
         return redirect()->to(site_url('DeviceMonitoring'))
-            ->with('success', 'Device ' . esc($f['hostname']) . ' berhasil ditambahkan.' . $this->hubungkan((int) $id));
+            ->with('success', 'Device ' . esc($f['hostname']) . ' berhasil ditambahkan.' . esc($catatan) . $this->hubungkan((int) $id));
     }
 
     // Update data (POST DeviceMonitoring/update)
@@ -338,10 +397,15 @@ class DeviceMonitoring extends BaseController
         }
 
         $f         = $this->collectFields();
-        $community = (string) $this->request->getPost('snmp_community');
+        $community = $this->communityForm();
 
         if ($error = $this->validasi($f, $community, DeviceMonitoringModel::dekripsi($old['snmp_community']) !== '', $id)) {
             return redirect()->back()->withInput()->with('error', $error);
+        }
+
+        $catatan = '';
+        if ($community === self::OTOMATIS) {
+            $community = $this->communityOtomatis($f, $catatan);
         }
 
         $f['snmp_port']        = (int) $f['snmp_port'];
@@ -364,7 +428,7 @@ class DeviceMonitoring extends BaseController
         }
 
         return redirect()->to(site_url('DeviceMonitoring'))
-            ->with('success', 'Device ' . esc($f['hostname']) . ' berhasil diperbarui.' . $this->hubungkan($id));
+            ->with('success', 'Device ' . esc($f['hostname']) . ' berhasil diperbarui.' . esc($catatan) . $this->hubungkan($id));
     }
 
     // Hapus device beserta riwayat statusnya

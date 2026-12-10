@@ -49,6 +49,30 @@ class DeviceMonitoringModel extends BaseModel
     /** Community bawaan untuk device baru. */
     public const COMMUNITY_DEFAULT = 'JWI5758';
 
+    /**
+     * Community yang biasa dipakai perangkat JWI. Pilihan "Otomatis" di form mencoba
+     * satu per satu sesuai urutan ini; selain ini tetap bisa diisi manual.
+     */
+    public const COMMUNITY_PILIHAN = ['JWI5758', 'Rahasiajwi', 'Rahasiajwi5758*'];
+
+    /**
+     * Coba setiap community di COMMUNITY_PILIHAN ke perangkat; berhenti di yang pertama membalas.
+     *
+     * @return array{community: ?string, hasil: array} community null = tidak ada yang membalas
+     */
+    public static function cariCommunity(string $ip, int $port, float $timeout = 1.5): array
+    {
+        $hasil = ['ok' => false, 'error' => 'Tidak ada community yang dicoba.'];
+        foreach (self::COMMUNITY_PILIHAN as $c) {
+            $hasil = (new SnmpKlien($ip, $c, $port, $timeout, 0))->get(SnmpKlien::OID_SISTEM);
+            if ($hasil['ok']) {
+                return ['community' => $c, 'hasil' => $hasil];
+            }
+        }
+
+        return ['community' => null, 'hasil' => $hasil];
+    }
+
     /** Batas polling interval (detik). */
     public const INTERVAL_MIN = 10;
     public const INTERVAL_MAX = 86400;

@@ -705,13 +705,25 @@
                         </div>
                         <div class="rf-group">
                             <label class="rf-label" for="snmp_community"><i class="ti ti-key"></i> SNMP Community (v2c) <span class="req" id="reqComm">*</span></label>
-                            <div class="dm-pass">
-                                <input type="password" name="snmp_community" id="snmp_community" maxlength="100" value="<?= esc(old('snmp_community', $edit ? '' : $M::COMMUNITY_DEFAULT, false) ?? '') ?>" placeholder="<?= $adaComm ? 'Tersimpan (kosongkan bila tidak diubah)' : 'Community SNMP' ?>" class="rf-input" autocomplete="new-password">
+                            <?php
+                            // Edit + sudah ada community: bawaan "tetap"; device baru: bawaan Otomatis (coba semua community JWI)
+                            $pilihComm = (string) old('snmp_community_pilih', $adaComm ? 'tetap' : 'otomatis');
+                            ?>
+                            <select name="snmp_community_pilih" id="snmp_community_pilih" class="rf-input">
+                                <?php if ($adaComm) : ?>
+                                    <option value="tetap" <?= $pilihComm === 'tetap' ? 'selected' : '' ?>>Tetap (pakai yang tersimpan)</option>
+                                <?php endif; ?>
+                                <option value="otomatis" <?= $pilihComm === 'otomatis' ? 'selected' : '' ?>>Otomatis (coba semua)</option>
+                                <?php foreach ($M::COMMUNITY_PILIHAN as $c) : ?>
+                                    <option value="<?= esc($c, 'attr') ?>" <?= $pilihComm === $c ? 'selected' : '' ?>><?= esc($c) ?></option>
+                                <?php endforeach; ?>
+                                <option value="manual" <?= $pilihComm === 'manual' ? 'selected' : '' ?>>Isi Manual</option>
+                            </select>
+                            <div class="dm-pass mt-2" id="communityManual">
+                                <input type="password" name="snmp_community" id="snmp_community" maxlength="100" value="<?= esc(old('snmp_community', '', false) ?? '') ?>" placeholder="Community SNMP" class="rf-input" autocomplete="new-password">
                                 <button type="button" onclick="lihatCommunity(this)" title="Tampilkan / sembunyikan"><i class="ti ti-eye"></i></button>
                             </div>
-                            <?php if ($adaComm) : ?>
-                                <p class="rf-hint">Community tersimpan terenkripsi. Kosongkan bila tidak diubah.</p>
-                            <?php endif; ?>
+                            <p class="rf-hint">Otomatis: mencoba <?= esc(implode(', ', $M::COMMUNITY_PILIHAN)) ?> dan memakai yang dibalas perangkat.<?= $adaComm ? ' Community tersimpan terenkripsi.' : '' ?></p>
                         </div>
                         <div class="rf-group">
                             <label class="rf-label" for="polling_interval"><i class="ti ti-clock"></i> Polling Interval (seconds) <span class="req">*</span></label>
@@ -774,11 +786,18 @@
             const aktif = document.getElementById('snmp_enabled').checked;
             document.getElementById('infoV3').classList.toggle('hidden', !v3);
             document.getElementById('btnTest').disabled = v3;
-            const wajib = !v3 && aktif && !ADA_COMMUNITY;
-            document.getElementById('snmp_community').required = wajib;
-            document.getElementById('reqComm').classList.toggle('hidden', !wajib);
+            const pilih = document.getElementById('snmp_community_pilih').value;
+            const manual = pilih === 'manual';
+            document.getElementById('communityManual').classList.toggle('hidden', !manual);
+            // Isi Manual wajib diisi bila SNMP v2c aktif; pilihan lain sudah punya nilai
+            document.getElementById('snmp_community').required = !v3 && aktif && manual;
+            document.getElementById('reqComm').classList.toggle('hidden', !(!v3 && aktif && !ADA_COMMUNITY));
         }
         document.querySelectorAll('input[name="snmp_version"], #snmp_enabled').forEach(el => el.addEventListener('change', aturSnmp));
+        document.getElementById('snmp_community_pilih').addEventListener('change', function() {
+            aturSnmp();
+            if (this.value === 'manual') document.getElementById('snmp_community').focus();
+        });
         aturSnmp();
 
         function lihatCommunity(btn) {
@@ -794,7 +813,7 @@
             const btn = document.getElementById('btnTest');
             const box = document.getElementById('hasilTest');
             const data = new FormData();
-            ['ip_address', 'snmp_port', 'snmp_community'].forEach(k => data.append(k, f.elements[k].value.trim()));
+            ['ip_address', 'snmp_port', 'snmp_community', 'snmp_community_pilih'].forEach(k => data.append(k, f.elements[k].value.trim()));
             if (f.elements.id) data.append('id', f.elements.id.value);
             const csrf = f.querySelector('input[name="<?= csrf_token() ?>"]');
             if (csrf) data.append(csrf.name, csrf.value);
@@ -816,6 +835,8 @@
                         ].map(([k, v]) => '<dt>' + k + '</dt><dd>' + escapeHtml(v) + '</dd>').join('') + '</dl>';
                     }
                     box.innerHTML = html;
+                    // Otomatis menemukan community: langsung dipilih agar saat simpan tidak perlu mencari lagi
+                    if (res.ok && res.community) document.getElementById('snmp_community_pilih').value = res.community;
                 })
                 .catch(() => {
                     box.className = 'dm-test is-gagal';
@@ -845,7 +866,7 @@
             if (!Number.isInteger(port) || port < 1 || port > 65535) pesan.push('SNMP Port harus 1 - 65535.');
             const interval = +isi('polling_interval');
             if (!Number.isInteger(interval) || interval < <?= $M::INTERVAL_MIN ?> || interval > <?= $M::INTERVAL_MAX ?>) pesan.push('Polling Interval harus <?= $M::INTERVAL_MIN ?> - <?= $M::INTERVAL_MAX ?> detik.');
-            if (document.getElementById('snmp_community').required && !isi('snmp_community')) pesan.push('SNMP Community (v2c) wajib diisi bila SNMP aktif.');
+            if (document.getElementById('snmp_community').required && !isi('snmp_community')) pesan.push('SNMP Community (Isi Manual) wajib diisi bila SNMP aktif.');
 
             if (pesan.length) {
                 e.preventDefault();
