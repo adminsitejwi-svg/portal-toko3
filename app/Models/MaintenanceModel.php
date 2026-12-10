@@ -19,7 +19,6 @@ class MaintenanceModel extends BaseModel
         'asal_id', // id baris asal (shift sebelumnya) bila hasil duplikat
         'grup',
         'site',
-        'equipment',
         'schedule',
         'status',
         'pic',

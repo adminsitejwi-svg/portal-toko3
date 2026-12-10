@@ -892,6 +892,21 @@
                                                     <i class="ti ti-edit"></i> <span>Edit</span>
                                                 </button>
 
+
+                                                <button type="button"
+
+                                                    data-row="<?= esc(json_encode($row), 'attr') ?>"
+
+                                                    onclick="duplikatData(FORM_GANGGUAN, JSON.parse(this.dataset.row))"
+
+                                                    title="Duplikat"
+
+                                                    class="btn btn-sm btn-success">
+
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+
+                                                </button>
+
                                                 <button type="button"
                                                     onclick="confirmDelete('<?= site_url('HistoryReport/gangguan/delete/' . $row['id']) ?>')"
                                                     title="Hapus"
@@ -993,6 +1008,21 @@
                                                     <i class="ti ti-edit"></i> <span>Edit</span>
                                                 </button>
 
+
+                                                <button type="button"
+
+                                                    data-row="<?= esc(json_encode($row), 'attr') ?>"
+
+                                                    onclick="duplikatData(FORM_FOLLOW_UP, JSON.parse(this.dataset.row))"
+
+                                                    title="Duplikat"
+
+                                                    class="btn btn-sm btn-success">
+
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+
+                                                </button>
+
                                                 <button type="button"
                                                     onclick="confirmDelete('<?= site_url('HistoryReport/followup/delete/' . $row['id']) ?>')"
                                                     title="Hapus"
@@ -1091,6 +1121,21 @@
                                                     <i class="ti ti-edit"></i> <span>Edit</span>
                                                 </button>
 
+
+                                                <button type="button"
+
+                                                    data-row="<?= esc(json_encode($row), 'attr') ?>"
+
+                                                    onclick="duplikatData(FORM_PENGIRIMAN, JSON.parse(this.dataset.row))"
+
+                                                    title="Duplikat"
+
+                                                    class="btn btn-sm btn-success">
+
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+
+                                                </button>
+
                                                 <button type="button"
                                                     onclick="confirmDelete('<?= site_url('HistoryReport/pengiriman/delete/' . $row['id']) ?>')"
                                                     title="Hapus"
@@ -1160,7 +1205,6 @@
                                         <th>Aksi</th>
                                         <th>Group</th>
                                         <th>Site</th>
-                                        <th>Equipment</th>
                                         <th>Schedule</th>
                                         <th>Status</th>
                                         <th>PIC</th>
@@ -1190,6 +1234,21 @@
                                                     <i class="ti ti-edit"></i> <span>Edit</span>
                                                 </button>
 
+
+                                                <button type="button"
+
+                                                    data-row="<?= esc(json_encode($row), 'attr') ?>"
+
+                                                    onclick="duplikatData(FORM_MAINTENANCE, JSON.parse(this.dataset.row))"
+
+                                                    title="Duplikat"
+
+                                                    class="btn btn-sm btn-success">
+
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+
+                                                </button>
+
                                                 <button type="button"
                                                     onclick="confirmDelete('<?= site_url('HistoryReport/maintenance/delete/' . $row['id']) ?>')"
                                                     title="Hapus"
@@ -1199,12 +1258,11 @@
                                             </td>
                                             <td><?= esc($row['grup']); ?></td>
                                             <td class="whitespace-normal min-w-[160px]"><?= esc($row['site']); ?></td>
-                                            <td class="whitespace-normal min-w-[160px]"><?= esc($row['equipment']); ?></td>
                                             <td data-order="<?= esc($row['schedule']) ?>"><?= date('d-m-Y', strtotime($row['schedule'])); ?></td>
                                             <td><span class="badge <?= $mtBadge[$row['status']] ?? 'badge-service' ?>"><?= esc($row['status']); ?></span></td>
                                             <td class="whitespace-normal min-w-[140px]"><?= esc($row['pic']); ?></td>
-                                            <?= $tdTeks($row['issue'], 'Issue', $row['site'] . ' · ' . $row['equipment']); ?>
-                                            <?= $tdTeks($row['action'], 'Action', $row['site'] . ' · ' . $row['equipment']); ?>
+                                            <?= $tdTeks($row['issue'], 'Issue', $row['site']); ?>
+                                            <?= $tdTeks($row['action'], 'Action', $row['site']); ?>
                                         </tr>
                                     <?php endforeach; ?>
                                 </tbody>
@@ -1289,6 +1347,21 @@
                                                     title="Edit"
                                                     class="btn btn-sm btn-primary">
                                                     <i class="ti ti-edit"></i> <span>Edit</span>
+                                                </button>
+
+
+                                                <button type="button"
+
+                                                    data-row="<?= esc(json_encode($row), 'attr') ?>"
+
+                                                    onclick="duplikatData(FORM_AKTIVASI, JSON.parse(this.dataset.row))"
+
+                                                    title="Duplikat"
+
+                                                    class="btn btn-sm btn-success">
+
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+
                                                 </button>
 
                                                 <button type="button"
@@ -1389,6 +1462,21 @@
                                                     title="Edit"
                                                     class="btn btn-sm btn-primary">
                                                     <i class="ti ti-edit"></i> <span>Edit</span>
+                                                </button>
+
+
+                                                <button type="button"
+
+                                                    data-row="<?= esc(json_encode($row + ['poin' => $poin]), 'attr') ?>"
+
+                                                    onclick="duplikatData(FORM_CATATAN, JSON.parse(this.dataset.row))"
+
+                                                    title="Duplikat"
+
+                                                    class="btn btn-sm btn-success">
+
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+
                                                 </button>
 
                                                 <button type="button"
@@ -1521,10 +1609,6 @@
                         <input type="text" name="site" id="m_site" maxlength="255" required placeholder="Masukan Site" class="w-full border rounded-lg p-3">
                     </div>
                     <div>
-                        <label class="text-sm font-medium">Equipment <span class="text-red-500">*</span></label>
-                        <input type="text" name="equipment" id="m_equipment" maxlength="255" required placeholder="Masukan Equipment" class="w-full border rounded-lg p-3">
-                    </div>
-                    <div>
                         <label class="text-sm font-medium">Schedule <span class="text-red-500">*</span></label>
                         <input type="date" name="schedule" id="m_schedule" required class="w-full border rounded-lg p-3">
                     </div>
@@ -1537,7 +1621,7 @@
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div>
+                    <div class="md:col-span-2">
                         <label class="text-sm font-medium">PIC <span class="text-red-500">*</span></label>
                         <input type="text" name="pic" id="m_pic" maxlength="255" required placeholder="Masukan Nama PIC" class="w-full border rounded-lg p-3">
                     </div>
@@ -1915,7 +1999,6 @@
                 fields: [
                     ['grup', 'Group'],
                     ['site', 'Site'],
-                    ['equipment', 'Equipment'],
                     ['schedule', 'Schedule'],
                     ['status', 'Status'],
                     ['pic', 'PIC'],
@@ -1984,6 +2067,14 @@
             document.getElementById(cfg.modal).classList.remove('hidden');
         }
 
+        // Duplikat: buka form tambah berisi data baris ini (tanpa id, jadi tersimpan sebagai data baru)
+        function duplikatData(cfg, d) {
+            const salinan = Object.assign({}, d);
+            delete salinan.id;
+            openFormModal(cfg, salinan);
+            document.getElementById(cfg.title).textContent = 'Duplikat ' + cfg.label;
+        }
+
         function closeModal(id) {
             document.getElementById(id).classList.add('hidden');
         }
@@ -2039,8 +2130,8 @@
             submit: 'maintenanceSubmit',
             urlSave: "<?= site_url('HistoryReport/maintenance/save') ?>",
             urlUpdate: "<?= site_url('HistoryReport/maintenance/update') ?>",
-            fields: ['grup', 'site', 'equipment', 'schedule', 'status', 'pic', 'issue', 'action'],
-            wajib: ['grup', 'site', 'equipment', 'schedule', 'status', 'pic'],
+            fields: ['grup', 'site', 'schedule', 'status', 'pic', 'issue', 'action'],
+            wajib: ['grup', 'site', 'schedule', 'status', 'pic'],
         };
         const openMaintenanceModal = d => openFormModal(FORM_MAINTENANCE, d);
 
@@ -2153,7 +2244,7 @@
 
         <?php
         // Gagal validasi di server: buka lagi pop up dengan isian terakhir
-        $oldKeys = ['id', 'grup', 'sub_grup', 'customer_site', 'cid_ticket', 'status', 'priority', 'gangguan', 'tindakan', 'next_action', 'pic', 'due_date', 'issue', 'action', 'customer', 'device', 'tracking_resi', 'eta', 'site', 'equipment', 'schedule', 'kategori', 'judul', 'catatan', 'id_pelanggan', 'nama_pelanggan', 'kapasitas_mbps', 'sn', 'tanggal_aktivasi'];
+        $oldKeys = ['id', 'grup', 'sub_grup', 'customer_site', 'cid_ticket', 'status', 'priority', 'gangguan', 'tindakan', 'next_action', 'pic', 'due_date', 'issue', 'action', 'customer', 'device', 'tracking_resi', 'eta', 'site', 'schedule', 'kategori', 'judul', 'catatan', 'id_pelanggan', 'nama_pelanggan', 'kapasitas_mbps', 'sn', 'tanggal_aktivasi'];
         $oldData = [];
         foreach ($oldKeys as $k) {
             $oldData[$k] = old($k, null, false);

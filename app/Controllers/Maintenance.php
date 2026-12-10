@@ -25,7 +25,6 @@ class Maintenance extends BaseController
         return [
             'grup'      => 'required|in_list[' . implode(',', GangguanModel::GRUP) . ']',
             'site'      => 'required|max_length[255]',
-            'equipment' => 'required|max_length[255]',
             'schedule'  => 'required|valid_date[Y-m-d]',
             'status'    => 'required|in_list[' . implode(',', MaintenanceModel::STATUS) . ']',
             'pic'       => 'required|max_length[255]',
@@ -39,7 +38,6 @@ class Maintenance extends BaseController
         return [
             'grup'      => $post('grup'),
             'site'      => $post('site'),
-            'equipment' => $post('equipment'),
             'schedule'  => $post('schedule'),
             'status'    => $post('status'),
             'pic'       => $post('pic'),

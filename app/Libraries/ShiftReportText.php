@@ -72,7 +72,6 @@ class ShiftReportText
 
         self::section($lines, 'MAINTENANCE', self::items($data['maintenance'] ?? [], static fn ($r, $no) => [
             $no . '. ' . $r['grup'] . ' — ' . trim($r['site']),
-            '   • Equipment: ' . self::v($r['equipment']),
             '   • Issue: ' . self::v($r['issue']),
             '   • Action: ' . self::v($r['action']),
             '   • Status: ' . $r['status'] . ' | Schedule: ' . self::v($r['schedule']),
