@@ -99,6 +99,7 @@ class HakAkses extends BaseConfig
             'Nms'                   => 'NMS JWI Group - NMS Management',
             'Alert'                 => 'NMS JWI Group - Alert & Notifikasi',
             'Screen'                => 'NMS JWI Group - Screen',
+            'NetmonZte'             => 'NMS JWI Group - NetMon ZTE',
             'ResiPengiriman'        => 'Resi Pengiriman',
             'Calendar'              => 'Jadwal NOC - Shift',
             'Piket'                 => 'Jadwal NOC - Piket',

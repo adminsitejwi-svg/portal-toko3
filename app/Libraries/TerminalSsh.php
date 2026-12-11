@@ -110,6 +110,80 @@ class TerminalSsh
         return $this->rapikan($hasil, strlen($hasil) >= self::BATAS_BYTE, microtime(true) > $batas);
     }
 
+    /**
+     * Banyak perintah dalam SATU sesi shell, cepat: tiap perintah dianggap selesai begitu prompt
+     * perangkat (mis. "ZXAN#") muncul lagi, tanpa menunggu layar diam 1,5 detik seperti shell().
+     * Dipakai NetMon ZTE untuk membaca nama banyak ONU sekaligus.
+     *
+     * @param list<string> $perintah
+     *
+     * @return array<int, string> hasil per perintah (indeks sama dengan $perintah); perintah yang
+     *                            tidak sempat dijalankan karena batas waktu tidak ada di hasil
+     */
+    public function shellBanyak(array $perintah, float $batasDetik = 120.0): array
+    {
+        $this->ssh->setWindowSize(200, 500);
+        $batas = microtime(true) + $batasDetik;
+
+        // layar awal (banner) sampai prompt pertama; prompt = baris terakhir yang berakhir # atau >
+        $awal  = $this->bacaSampaiPrompt(null, 2.0, $batas);
+        $prompt = null;
+        $baris  = preg_split('/\r\n|\r|\n/', rtrim(TerminalAlat::utf8($awal)));
+        $akhir  = trim((string) end($baris));
+        if (preg_match('/^[\w.\-()\/:@]{1,64}[#>]$/', $akhir)) {
+            $prompt = $akhir;
+        }
+
+        // matikan paging bila didukung (ZTE ZXAN); "--More--" tetap ditangani bila tidak
+        $this->ssh->write("terminal length 0\r");
+        $this->bacaSampaiPrompt($prompt, 1.0, $batas);
+
+        $hasil = [];
+        foreach ($perintah as $i => $cmd) {
+            if (microtime(true) > $batas) {
+                break;
+            }
+            $this->ssh->write($cmd . "\r");
+            $hasil[$i] = rtrim(TerminalAlat::utf8($this->bacaSampaiPrompt($prompt, 1.5, $batas)));
+            // prompt tidak muncul lagi (mis. berubah): sisa perintah pakai cara lama (tunggu diam)
+            if ($prompt !== null && ! str_ends_with($hasil[$i], $prompt)) {
+                $prompt = null;
+            }
+        }
+
+        return $hasil;
+    }
+
+    /** Baca sampai $prompt muncul di akhir layar (cepat); tanpa prompt dikenal, sampai diam $diam detik. */
+    private function bacaSampaiPrompt(?string $prompt, float $diam, float $batas): string
+    {
+        $more  = '-{2,}\s*\(?more\b[^\n]*|press any key[^\n]*|<---\s*more[^\n]*';
+        // read() phpseclib tanpa pola selalu menunggu sampai timeout; dengan READ_REGEX ia kembali
+        // begitu prompt / "--More--" muncul di akhir layar.
+        $pola  = $prompt !== null ? '/(' . preg_quote($prompt, '/') . '\s*$|(?:' . $more . ')$)/i' : null;
+        $hasil = '';
+        while (microtime(true) < $batas && strlen($hasil) < self::BATAS_BYTE) {
+            $this->ssh->setTimeout($pola !== null ? max(1.0, min(10.0, $batas - microtime(true))) : $diam);
+            $data = $pola !== null ? $this->ssh->read($pola, SSH2::READ_REGEX) : $this->ssh->read();
+            if (is_string($data)) {
+                $hasil .= $data;
+            }
+            $ekor = rtrim(TerminalAlat::utf8(substr($hasil, -300)));
+            if (preg_match('/(' . $more . ')$/i', $ekor)) {
+                $this->ssh->write(' ');
+                continue;
+            }
+            if ($prompt !== null && str_ends_with($ekor, $prompt)) {
+                break;
+            }
+            if (! is_string($data) || $data === '' || $this->ssh->isTimeout()) {
+                break;
+            }
+        }
+
+        return $hasil;
+    }
+
     /** Baca layar sampai perangkat diam; "--More--" dilanjutkan otomatis dengan spasi. */
     private function bacaSampaiDiam(float $diam, float $batas): string
     {

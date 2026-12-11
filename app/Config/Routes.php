@@ -389,6 +389,14 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('DeviceMonitoring/poll-due', 'DeviceMonitoring::pollDue');
     $routes->post('DeviceMonitoring/test', 'DeviceMonitoring::test');
 
+    // NetMon ZTE (dropdown NMS JWI Group): ONU & Redaman OLT ZTE, SSH ke OLT menjalankan perintah show (read-only)
+    $routes->get('NetmonZte', 'NetmonZte::index');
+    $routes->post('NetmonZte/onu-akun', 'NetmonZte::onuAkun');
+    $routes->post('NetmonZte/onu-data', 'NetmonZte::onuData');
+    $routes->post('NetmonZte/onu-detail', 'NetmonZte::onuDetail');
+    $routes->post('NetmonZte/onu-nama', 'NetmonZte::onuNama');
+    $routes->post('NetmonZte/onu-ports', 'NetmonZte::onuPorts');
+
     // Traffic Monitoring (dropdown NMS JWI Group): traffic RX/TX per interface device Device Monitoring,
     // dari polling SNMP v2c IF-MIB (otomatis selama halaman terbuka, atau cron: php spark devicemonitoring:poll)
     $routes->get('TrafficMonitoring', 'TrafficMonitoring::index');

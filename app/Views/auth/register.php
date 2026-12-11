@@ -645,6 +645,7 @@
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
                         <li><a href="<?= site_url('Screen') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Screen</a></li>
+                        <li><a href="<?= site_url('NetmonZte') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NetMon ZTE</a></li>
                     </ul>
                 </li>
                 <li class="hasmenu">

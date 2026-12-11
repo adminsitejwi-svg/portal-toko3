@@ -300,6 +300,7 @@
         'nms': 'ti-network',
         'alert': 'ti-bell-ringing',
         'screen': 'ti-device-tv',
+        'netmonzte': 'ti-router',
         'logs': 'ti-history',
         'hakakses': 'ti-shield-lock',
         'terminal': 'ti-terminal-2'

@@ -87,9 +87,11 @@ class DeviceMonitoring extends BaseController
             return redirect()->to(site_url('DeviceMonitoring'))->with('error', 'Data device tidak ditemukan.');
         }
 
+        // ONU & Redaman device OLT pindah ke halaman NetMon ZTE; di sini cukup tombol ke sana
         return view('DeviceMonitoring/View', [
             'dv'      => $dv,
             'riwayat' => $this->model->riwayat((int) $id),
+            'isOlt'   => NetmonZte::isOlt($dv),
         ]);
     }
 

@@ -70,6 +70,7 @@ class AllNoc extends BaseConfig
         ['route' => 'Nms', 'judul' => 'NMS Management', 'ikon' => 'ti-network', 'info' => 'Network Management System: live & history latency, CPU, RAM, traffic.', 'soon' => false],
         ['route' => 'Alert', 'judul' => 'Alert', 'ikon' => 'ti-bell-ringing', 'info' => 'Alert Center: gangguan perangkat & interface, notifikasi di navbar.', 'soon' => false],
         ['route' => 'Screen', 'judul' => 'Screen', 'ikon' => 'ti-device-tv', 'info' => 'Network Wallboard: traffic live banyak interface dalam satu layar.', 'soon' => false],
+        ['route' => 'NetmonZte', 'judul' => 'NetMon ZTE', 'ikon' => 'ti-router', 'info' => 'ONU & redaman OLT ZTE lewat SSH: daftar ONU per PON, Rx power, detail modem.', 'soon' => false],
     ];
 
     // Menu yang masih "Segera Hadir" (All NOC, Report NOC, Activation, & NMS JWI Group), dicari berdasarkan route

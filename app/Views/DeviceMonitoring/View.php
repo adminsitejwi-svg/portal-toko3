@@ -399,6 +399,7 @@
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
                         <li><a href="<?= site_url('Screen') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Screen</a></li>
+                        <li><a href="<?= site_url('NetmonZte') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NetMon ZTE</a></li>
                     </ul>
                 </li>
                 <li class="hasmenu">
@@ -469,6 +470,7 @@
 
         <?php
         $M      = \App\Models\DeviceMonitoringModel::class;
+        $isOlt  = $isOlt ?? false;
         $st     = $M::statusTampil($dv);
         $fmt    = static fn ($dt) => $dt ? date('d-m-Y H:i:s', strtotime($dt)) : '-';
         $badge  = [
@@ -553,6 +555,9 @@
                     <a href="<?= site_url('DeviceMonitoring') ?>" class="rfo-btn rfo-btn-gray"><i class="ti ti-arrow-left"></i> Kembali</a>
                     <?php if ($M::bisaPoll($dv)) : ?>
                         <a href="<?= site_url('DeviceMonitoring/poll/' . $dv['id']) ?>" onclick="this.innerHTML='<i class=&quot;ti ti-loader&quot;></i> Polling...'" class="rfo-btn rfo-btn-green"><i class="ti ti-refresh"></i> Poll Sekarang</a>
+                    <?php endif; ?>
+                    <?php if ($isOlt) : ?>
+                        <a href="<?= site_url('NetmonZte?id=' . $dv['id']) ?>" class="rfo-btn rfo-btn-gray"><i class="ti ti-router"></i> ONU &amp; Redaman (NetMon ZTE)</a>
                     <?php endif; ?>
                     <a href="<?= site_url('DeviceMonitoring/edit/' . $dv['id']) ?>" class="rfo-btn rfo-btn-blue"><i class="ti ti-pencil"></i> Edit</a>
                 </div>

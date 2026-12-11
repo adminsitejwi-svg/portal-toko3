@@ -66,6 +66,7 @@ class DataExportService
         'd_ip_public_subnet'    => 'Data IP Public - Subnet',
         'd_switch'             => 'Data Switch',
         'd_olt'                => 'Data OLT',
+        'd_olt_ssh'            => 'NetMon ZTE - Akun SSH OLT',
         'd_kmz'                => 'KMZ (daftar file)',
         'd_bast_corporate'     => 'BAST Corporate (daftar dokumen)',
         'd_bast_alfamidi'      => 'BAST Alfamidi (daftar dokumen)',
@@ -113,6 +114,11 @@ class DataExportService
      */
     private const TOPOLOGI_TABLE = 'd_topologi';
 
+    /** Kolom rahasia yang dikosongkan di CSV/Excel (password SSH NetMon ZTE, walau sudah terenkripsi). */
+    private const KOLOM_RAHASIA = [
+        'd_olt_ssh' => ['ssh_password'],
+    ];
+
     private const HEADER_COLOR = '1F4E78';
     private const BAND_COLOR   = 'F2F6FB';
     private const BORDER_COLOR = 'DDE3EA';
@@ -150,6 +156,14 @@ class DataExportService
                 }
 
                 $rows = $db->table($table)->get()->getResultArray();
+                foreach (self::KOLOM_RAHASIA[$table] ?? [] as $kolom) {
+                    foreach ($rows as &$baris) {
+                        if (array_key_exists($kolom, $baris)) {
+                            $baris[$kolom] = '***';
+                        }
+                    }
+                    unset($baris);
+                }
                 $this->exportPage($destDir, $label, $table, $rows, $includePhotos);
                 $ok[] = $label;
             } catch (Throwable $e) {
