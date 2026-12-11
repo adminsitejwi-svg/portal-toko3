@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\OltGpon;
+use App\Libraries\OltSync;
 use App\Libraries\TerminalSsh;
 use App\Models\DeviceMonitoringModel;
 use App\Models\OltSshModel;
@@ -14,15 +15,6 @@ use RuntimeException;
 class NetmonZte extends BaseController
 {
     protected $model;
-
-    /** Lama nama/no. pelanggan ONU disimpan di cache (detik): 5 menit. */
-    private const CACHE_NAMA_DETIK = 300;
-
-    /** Kunci cache nama satu ONU (karakter / dan : tidak boleh di kunci cache CI4). */
-    private static function kunciNama(int $deviceId, string $onu): string
-    {
-        return 'nzte_nama_' . $deviceId . '_' . preg_replace('/[^0-9A-Za-z_]/', '_', $onu);
-    }
 
     public function __construct()
     {
@@ -79,6 +71,8 @@ class NetmonZte extends BaseController
             'oltAkun'   => $akun,
             'tabelSiap' => $this->tabelSiap(),
             'sshSiap'   => $sshSiap,
+            'ponList'   => $dv ? OltSync::ringkasPon((int) $dv['id']) : [],
+            'cfg'       => config('NetmonZte'),
         ]);
     }
 
@@ -108,11 +102,7 @@ class NetmonZte extends BaseController
     /** Login SSH ke OLT memakai akun tersimpan; lempar RuntimeException bila gagal. */
     private function sshOlt(array $dv, array $akun): TerminalSsh
     {
-        $host = $akun['ssh_host'] ?: $dv['ip_address'];
-        $ssh  = new TerminalSsh($host, (int) $akun['ssh_port'], $akun['ssh_user'], OltSshModel::dekripsi($akun['ssh_password']));
-        $ssh->login((string) $akun['host_key']);
-
-        return $ssh;
+        return OltSync::login($dv, $akun);
     }
 
     // Simpan / ubah akun SSH OLT (POST NetmonZte/onu-akun). Diuji login dulu sebelum disimpan.
@@ -143,8 +133,15 @@ class NetmonZte extends BaseController
 
         $model = new OltSshModel();
         $lama  = $model->untukDevice((int) $dv['id']);
+        $alamat = $host !== '' ? $host : $dv['ip_address'];
         if ($pass === '' && $lama) {
-            $pass = OltSshModel::dekripsi($lama['ssh_password']); // ubah user/host tanpa ketik ulang password
+            // Password lama hanya boleh dipakai ulang bila tujuan login sama persis. Bila host/port/user diubah,
+            // password wajib diketik ulang: mencegah password OLT terkirim ke server lain (mis. host diganti ke server penyadap).
+            $alamatLama = $lama['ssh_host'] ?: $dv['ip_address'];
+            if ($alamatLama !== $alamat || (int) $lama['ssh_port'] !== $port || $lama['ssh_user'] !== $user) {
+                return $this->jsonGagal('Host, port, atau username berubah: ketik ulang password SSH.');
+            }
+            $pass = OltSshModel::dekripsi($lama['ssh_password']);
         }
         if ($pass === '') {
             return $this->jsonGagal('Password SSH wajib diisi.');
@@ -152,7 +149,6 @@ class NetmonZte extends BaseController
 
         set_time_limit(60);
         session()->close();
-        $alamat = $host !== '' ? $host : $dv['ip_address'];
         try {
             $ssh   = new TerminalSsh($alamat, $port, $user, $pass);
             $sidik = $ssh->sidik();   // baca kunci server (password belum dikirim)
@@ -192,7 +188,37 @@ class NetmonZte extends BaseController
         if (! OltGpon::portValid($pon)) {
             return $this->jsonGagal('Format PON port salah. Contoh: 1/1/1');
         }
-        $akun = \Config\Database::connect()->tableExists('d_olt_ssh') ? (new OltSshModel())->untukDevice((int) $dv['id']) : null;
+        // mode: live = selalu SSH (tombol Tampilkan ONU); auto = pakai hasil sinkron cron bila masih
+        // segar (auto-refresh); db = hanya dari database (saat halaman dibuka, tanpa SSH)
+        $mode = (string) $this->request->getPost('mode');
+        $mode = in_array($mode, ['live', 'auto', 'db'], true) ? $mode : 'live';
+        $cfg  = config('NetmonZte');
+        $id   = (int) $dv['id'];
+
+        if ($mode !== 'live' && OltSync::siap()) {
+            $snap  = OltSync::ambilPon($id, $pon);
+            $segar = $snap['waktu'] && strtotime($snap['waktu']) >= time() - ($cfg->intervalSyncMenit * 60 + 90);
+            if ($snap['rows'] && ($mode === 'db' || $segar)) {
+                $parsed = array_map(static fn($r) => [
+                    'onu'  => (int) substr(strrchr($r['onu'], ':'), 1),
+                    'rx'   => $r['rx'] !== null ? (float) $r['rx'] : null,
+                    'teks' => (string) $r['rx_teks'],
+                ], $snap['rows']);
+
+                return $this->response->setJSON([
+                    'ok' => true,
+                    'pon' => $pon,
+                    'sumber' => 'db',
+                    'waktu' => $snap['waktu'],
+                    'rows' => $this->bentukRows($id, $pon, $parsed),
+                ]);
+            }
+        }
+        if ($mode === 'db') {
+            return $this->response->setJSON(['ok' => true, 'pon' => $pon, 'sumber' => 'db', 'waktu' => null, 'rows' => [], 'kosong' => true]);
+        }
+
+        $akun = \Config\Database::connect()->tableExists('d_olt_ssh') ? (new OltSshModel())->untukDevice($id) : null;
         if (! $akun) {
             return $this->jsonGagal('Akun SSH OLT belum diatur. Simpan akun SSH dulu.');
         }
@@ -209,33 +235,127 @@ class NetmonZte extends BaseController
 
         // PON terakhir dibuka disimpan lewat query builder (tanpa event BaseModel) agar tidak
         // memenuhi Change Log setiap kali tombol "Tampilkan ONU" diklik.
-        \Config\Database::connect()->table('d_olt_ssh')->where('id', $akun['id'])->update(['pon_default' => $pon]);
+        // Hanya PON yang berisi ONU yang diingat: PON kosong (port down) tidak membuat halaman berikutnya terbuka kosong.
+        $parsed = OltGpon::parseRxPower($hasil);
+        if ($parsed) {
+            \Config\Database::connect()->table('d_olt_ssh')->where('id', $akun['id'])->update(['pon_default' => $pon]);
+        }
+        OltSync::simpanRx($id, $pon, $parsed, false); // snapshot ikut diperbarui (riwayat hanya dari cron)
 
-        $rows = [];
-        foreach (OltGpon::parseRxPower($hasil) as $r) {
-            $mutu   = OltGpon::mutuRx($r['rx']);
-            $rows[] = [
+        return $this->response->setJSON([
+            'ok' => true,
+            'pon' => $pon,
+            'sumber' => 'live',
+            'waktu' => date('Y-m-d H:i:s'),
+            'rows' => $this->bentukRows($id, $pon, $parsed),
+            'raw' => $hasil,
+        ]);
+    }
+
+    /**
+     * Baris tabel ONU + nama tersimpan. nama ada = langsung tampil; namaSegar false = browser
+     * memperbarui nama itu dari OLT di latar belakang (lebih tua dari namaSegarMenit).
+     */
+    private function bentukRows(int $deviceId, string $pon, array $parsed): array
+    {
+        $ids   = array_map(static fn($r) => $pon . ':' . $r['onu'], $parsed);
+        $nama  = OltSync::namaUntuk($deviceId, $ids);
+        $batas = time() - config('NetmonZte')->namaSegarMenit * 60;
+        $rows  = [];
+        foreach ($parsed as $r) {
+            $mutu = OltGpon::mutuRx($r['rx']);
+            $idOnu = $pon . ':' . $r['onu'];
+            $row  = [
                 'onu'   => $r['onu'],
-                'id'    => $pon . ':' . $r['onu'],
+                'id'    => $idOnu,
                 'rx'    => $r['rx'],
                 'teks'  => $r['teks'],
                 'kelas' => $mutu['kelas'],
                 'label' => $mutu['label'],
             ];
-        }
-
-        // nama/no. pelanggan yang terbaca < 5 menit lalu langsung ikut (tanpa SSH lagi)
-        foreach ($rows as &$r) {
-            $c = cache(self::kunciNama((int) $dv['id'], $r['id']));
-            if (is_array($c)) {
-                $r['nama'] = $c['name'] !== '' ? $c['name'] : '-';
+            if (isset($nama[$idOnu])) {
+                $row['nama']      = $nama[$idOnu]['name'] !== '' ? $nama[$idOnu]['name'] : '-';
+                $row['namaSegar'] = $nama[$idOnu]['at'] >= $batas;
             }
+            $rows[] = $row;
         }
-        unset($r);
 
-        return $this->response->setJSON(['ok' => true, 'pon' => $pon, 'rows' => $rows, 'raw' => $hasil]);
+        return $rows;
     }
 
+    /**
+     * Grafik 5 Menit (POST NetmonZte/onu-live: id, onu): satu sesi SSH dibuka +-15 detik dan membaca
+     * "show pon power attenuation" berulang tiap +-2 detik. Browser memanggil lagi selama rentang 5 Menit tampil,
+     * jadi login SSH hanya sekali per +-15 detik. Tidak disimpan ke database.
+     */
+    public function onuLive()
+    {
+        $dv = $this->deviceOlt();
+        if (! $dv) {
+            return $this->jsonGagal('Device OLT tidak ditemukan.');
+        }
+        $onu = trim((string) $this->request->getPost('onu'));
+        if (! OltGpon::onuValid($onu)) {
+            return $this->jsonGagal('Format ONU salah.');
+        }
+        $akun = \Config\Database::connect()->tableExists('d_olt_ssh') ? (new OltSshModel())->untukDevice((int) $dv['id']) : null;
+        if (! $akun) {
+            return $this->jsonGagal('Akun SSH OLT belum diatur.');
+        }
+
+        set_time_limit(60);
+        session()->close();
+        $data  = [];
+        $mulai = microtime(true);
+        try {
+            $ssh = $this->sshOlt($dv, $akun);
+            do {
+                $awal  = microtime(true);
+                $out   = $ssh->shellBanyak([OltGpon::cmdAttenuation($onu)], 10.0)[0] ?? '';
+                $a     = OltGpon::parseAttenuation($out);
+                $data[] = [
+                    'ms'     => (int) round($awal * 1000),
+                    'rx'     => $a['down']['onu_rx'] ?? null, // Rx di ONU (downstream)
+                    'olt_rx' => $a['up']['olt_rx'] ?? null,   // Rx di OLT dari ONU (upstream)
+                ];
+                $sisa = 2.0 - (microtime(true) - $awal);
+                if ($sisa > 0) {
+                    usleep((int) ($sisa * 1e6));
+                }
+            } while (microtime(true) - $mulai < 15.0 && ! connection_aborted());
+            $ssh->tutup();
+        } catch (\Throwable $e) {
+            if (! $data) {
+                return $this->jsonGagal($e->getMessage());
+            }
+        }
+
+        return $this->response->setJSON(['ok' => true, 'data' => $data]);
+    }
+
+    // Riwayat Rx power satu ONU dari sinkron cron (POST NetmonZte/onu-riwayat: id, onu, rentang 5m|1h|6h|24h|7d|30d)
+    public function onuRiwayat()
+    {
+        $dv = $this->deviceOlt();
+        if (! $dv) {
+            return $this->jsonGagal('Device OLT tidak ditemukan.');
+        }
+        $onu = trim((string) $this->request->getPost('onu'));
+        if (! OltGpon::onuValid($onu)) {
+            return $this->jsonGagal('Format ONU salah.');
+        }
+        $rentang = (string) $this->request->getPost('rentang');
+        if (! isset(OltSync::RENTANG_RIWAYAT[$rentang])) {
+            $rentang = '24h';
+        }
+
+        return $this->response->setJSON([
+            'ok' => true,
+            'siap' => OltSync::siap(),
+            'rentang' => $rentang,
+            'data' => OltSync::riwayat((int) $dv['id'], $onu, OltSync::RENTANG_RIWAYAT[$rentang][1]),
+        ]);
+    }
     // Info modem + redaman up/down satu ONU (POST NetmonZte/onu-detail: id, onu)
     public function onuDetail()
     {
@@ -325,26 +445,15 @@ class NetmonZte extends BaseController
 
         set_time_limit(180);
         session()->close();
-        $data = [];
         try {
             // semua ONU dalam SATU sesi shell, tiap perintah selesai begitu prompt OLT muncul lagi
-            $ssh   = $this->sshOlt($dv, $akun);
-            $hasil = $ssh->shellBanyak(array_map([OltGpon::class, 'cmdDetail'], $daftar), 150.0);
+            $ssh  = $this->sshOlt($dv, $akun);
+            $data = OltSync::bacaNama($ssh, $daftar, 150.0);
             $ssh->tutup();
         } catch (\Throwable $e) {
             return $this->jsonGagal($e->getMessage());
         }
-        foreach ($daftar as $i => $o) {
-            if (! isset($hasil[$i])) {
-                continue; // tidak sempat dibaca (batas waktu), dicoba lagi oleh browser
-            }
-            $info     = OltGpon::parseDetail($hasil[$i]);
-            $data[$o] = ['name' => $info['name'] ?? '', 'sn' => $info['sn'] ?? ''];
-            if (($info['name'] ?? '') !== '' || ($info['sn'] ?? '') !== '') {
-                cache()->save(self::kunciNama((int) $dv['id'], $o), $data[$o], self::CACHE_NAMA_DETIK);
-            }
-        }
-
+        OltSync::simpanNama((int) $dv['id'], $data);
         return $this->response->setJSON(['ok' => true, 'data' => $data]);
     }
 

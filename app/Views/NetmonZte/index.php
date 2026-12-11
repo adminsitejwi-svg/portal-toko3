@@ -26,6 +26,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
+    <!-- Chart.js (grafik riwayat Rx, tampilan sama dengan Traffic Monitoring) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="<?= base_url('assets/theme/nms-grafik.js') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/nms-grafik.js') ?>"></script>
 
     <script>
         tailwind.config = {
@@ -539,10 +542,68 @@
                 <div class="sr-section onu-head">
                     <span class="onu-head-title"><span class="sr-no"><i class="ti ti-router"></i></span> ONU &amp; Redaman <small class="rfo-subtitle">(lewat SSH ke OLT)</small></span>
                     <div class="onu-bar">
-                        <div class="onu-pon"><span class="onu-pon-pre">gpon_olt-</span><input type="text" id="ponPort" value="<?= $oltAkun ? esc($oltAkun['pon_default'], 'attr') : '1/1/1' ?>" placeholder="1/1/1"></div>
-                        <button type="button" id="btnOnu" onclick="muatOnu()" class="rfo-btn rfo-btn-green"><i class="ti ti-list-search"></i> Tampilkan ONU</button>
+                        <?php
+                        // Dropdown gpon_olt (gaya Traffic Monitoring): PON hasil sinkron + jumlah ONU & ONU bermasalah,
+                        // dikelompokkan per kartu (1/1, 1/2, ...). Daftar port sepenuhnya dari data Traffic Monitoring
+                        // (interface gpon_olt-x/y/z hasil SNMP) + hasil sinkron; tidak ada daftar bawaan / isian manual.
+                        $ponList  = $ponList ?? [];
+                        $ponPilih = $oltAkun ? (string) $oltAkun['pon_default'] : '1/1/1';
+                        $ponData  = [];
+                        foreach ($ponList as $p) {
+                            $ponData[$p['pon']] = $p;
+                        }
+                        if (! array_key_exists($ponPilih, $ponData)) {
+                            $ponPilih = (string) array_key_first($ponData); // PON terakhir tidak ada lagi: pakai port pertama
+                        }
+                        uksort($ponData, 'strnatcmp');
+                        $perKartu = [];
+                        foreach ($ponData as $pon => $info) {
+                            $perKartu[substr($pon, 0, strrpos($pon, '/'))][$pon] = $info;
+                        }
+                        ?>
+                        <label class="rfo-field onu-pon-field" title="Pilih PON port (gpon_olt)">
+                            <i class="ti ti-plug-connected" style="color:#6d5dfc"></i>
+                            <select id="ponPort" class="tm-select" <?= $ponData ? '' : 'disabled' ?>>
+                                <?php if (! $ponData) : ?>
+                                    <option value="">Belum ada port GPON (tunggu Traffic Monitoring)</option>
+                                <?php endif; ?>
+                                <?php foreach ($perKartu as $kartu => $daftar) : ?>
+                                    <optgroup label="Kartu <?= esc($kartu) ?> (<?= count($daftar) ?> PON<?= array_filter($daftar, static fn ($x) => $x && $x['adaData']) ? ', ' . number_format(array_sum(array_map(static fn ($x) => $x['onu'] ?? 0, $daftar)), 0, ',', '.') . ' ONU' : '' ?>)">
+                                        <?php foreach ($daftar as $pon => $info) : ?>
+                                            <?php
+                                            $teks = 'gpon_olt-' . $pon;
+                                            if ($info && $info['adaData']) {
+                                                $masalah = $info['lemah'] + $info['sangat'] + $info['kuat'];
+                                                $teks .= ' · ' . $info['onu'] . ' ONU' . ($masalah ? ' · ' . $masalah . ' bermasalah' : '') . ($info['na'] ? ' · ' . $info['na'] . ' N/A' : '');
+                                            }
+                                            if ($info && $info['oper'] === 2) {
+                                                $teks .= ' · port down'; // status SNMP dari Traffic Monitoring
+                                            }
+                                            ?>
+                                            <option value="<?= esc($pon, 'attr') ?>" <?= $info && $info['oper'] === 2 ? 'data-down="1"' : '' ?> <?= $pon === $ponPilih ? 'selected' : '' ?>><?= esc($teks) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+                        <button type="button" id="btnOnu" onclick="muatOnu()" title="Baca ulang langsung dari OLT sekarang (tanpa menunggu sinkron otomatis)" class="rfo-btn rfo-btn-green"><i class="ti ti-refresh"></i> Refresh dari OLT</button>
+                        <!-- muat ulang otomatis selama halaman terbuka (pilihan disimpan di browser) -->
+                        <div class="onu-auto" title="Muat ulang tabel ONU otomatis. Filter, pencarian & halaman tabel tetap.">
+                            <i class="ti ti-refresh-dot"></i>
+                            <select id="onuAuto">
+                                <option value="0">Auto refresh: mati</option>
+                                <option value="1">Auto refresh: 1 menit</option>
+                                <option value="2">Auto refresh: 2 menit</option>
+                                <option value="5">Auto refresh: 5 menit</option>
+                                <option value="10">Auto refresh: 10 menit</option>
+                                <option value="15">Auto refresh: 15 menit</option>
+                            </select>
+                            <span id="onuAutoSisa" class="onu-auto-sisa"></span>
+                        </div>
                     </div>
                 </div>
+
+                <!-- Kotak status sinkron otomatis dihapus atas permintaan user (2026-12-11); status sinkron tetap tercatat di d_olt_sync & writable/logs/netmonzte-sync.log -->
 
                 <!-- Akun SSH OLT -->
                 <div class="mb-4">
@@ -557,7 +618,7 @@
                     <div id="akunForm" class="<?= $oltAkun ? 'hidden' : '' ?>" style="margin-top:10px">
                         <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                             <div><label class="rf-label">Username SSH</label><input type="text" id="sshUser" maxlength="100" value="<?= $oltAkun ? esc($oltAkun['user'], 'attr') : '' ?>" placeholder="admin" class="rf-input"></div>
-                            <div><label class="rf-label">Password SSH</label><input type="password" id="sshPass" maxlength="100" placeholder="<?= $oltAkun ? 'Kosongkan bila tidak diubah' : 'Password' ?>" class="rf-input" autocomplete="new-password"></div>
+                            <div><label class="rf-label">Password SSH</label><input type="password" id="sshPass" maxlength="100" placeholder="<?= $oltAkun ? 'Kosongkan bila host/user tidak diubah' : 'Password' ?>" class="rf-input" autocomplete="new-password"></div>
                             <div><label class="rf-label">Host <small>(opsional)</small></label><input type="text" id="sshHost" maxlength="100" value="<?= $oltAkun && $oltAkun['host'] !== $dv['ip_address'] ? esc($oltAkun['host'], 'attr') : '' ?>" placeholder="<?= esc($dv['ip_address'], 'attr') ?>" class="rf-input"></div>
                             <div><label class="rf-label">Port</label><input type="number" id="sshPort" min="1" max="65535" value="<?= $oltAkun ? (int) $oltAkun['port'] : 22 ?>" class="rf-input"></div>
                         </div>
@@ -570,24 +631,32 @@
                 </div>
                 <pre id="onuRaw" class="hidden"></pre>
 
-                <div id="onuStatus" class="rfo-subtitle onu-stat">Pilih PON port lalu klik "Tampilkan ONU".</div>
+                <div id="onuStatus" class="rfo-subtitle onu-stat">Pilih PON port di dropdown, atau klik "Refresh dari OLT".</div>
 
-                <!-- Kartu daftar ONU (bisa ditutup/buka) -->
+                <!-- Kartu daftar ONU: judul PON, kartu statistik, lalu tabel (semua di dalam satu kartu) -->
                 <div id="onuCard" class="onu-card hidden">
-                    <div class="onu-card-head" onclick="toggleTabelOnu()">
-                        <span class="onu-card-title"><i id="onuChev" class="ti ti-chevron-down"></i> <span id="onuJudul">Daftar ONU</span></span>
-                        <span id="onuRingkas" class="onu-chips"></span>
+                    <!-- Kartu ringkasan PON (English): judul, sumber data, kartu statistik per status (klik = filter) -->
+                    <div class="onu-card-head">
+                        <div class="onu-card-title">
+                            <span class="onu-card-ic"><i class="ti ti-router"></i></span>
+                            <div>
+                                <div id="onuJudul">ONU List</div>
+                                <div id="onuSub" class="onu-card-sub"></div>
+                            </div>
+                        </div>
                     </div>
+                    <div id="onuRingkas" class="onu-stats"></div>
                     <div id="onuTabelWrap">
                         <!-- Toolbar: length, filter status, search, export (gaya Data Pelanggan) -->
-                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
                             <div class="flex items-center gap-3 flex-wrap">
                                 <div id="onuLength"></div>
                                 <select id="onuFilterStatus" class="filter-select" title="Filter Status">
                                     <option value="">Semua Status</option>
                                     <option value="Normal">Normal</option>
                                     <option value="Lemah">Lemah</option>
-                                    <option value="Buruk">Buruk</option>
+                                    <option value="Sangat lemah">Sangat lemah</option>
+                                    <option value="Terlalu kuat">Terlalu kuat</option>
                                     <option value="Tidak terbaca">Tidak terbaca</option>
                                 </select>
                                 <!-- diisi otomatis dari kolom Nama / No. Pelanggan (ikut bertambah selama nama dibaca dari OLT) -->
@@ -607,7 +676,7 @@
                         <div class="table-scroll">
                             <table id="onuTable" class="rfo-table display nowrap" style="width:100%">
                                 <thead>
-                                    <tr><th>No</th><th>ONU</th><th>Nama / No. Pelanggan</th><th>Rx Power (dBm)</th><th>Status</th><th>Aksi</th></tr>
+                                    <tr><th class="onu-c-no">No</th><th class="onu-c-onu">ONU</th><th class="onu-c-nama">Nama / No. Pelanggan</th><th class="onu-c-rx">Rx Power (dBm)</th><th class="onu-c-status">Status</th><th class="onu-c-aksi">Aksi</th></tr>
                                 </thead>
                                 <tbody id="onuBody">
                                     <tr><td colspan="6" style="text-align:center;padding:16px">Belum ada data.</td></tr>
@@ -620,7 +689,8 @@
                 <p class="rf-hint onu-legend">Status redaman (Rx power ONU):
                     <span class="onu-badge onu-good">Normal</span> -8 s/d -25 dBm
                     <span class="onu-badge onu-warn">Lemah</span> -25 s/d -28 dBm
-                    <span class="onu-badge onu-bad">Buruk</span> &lt; -28 / &gt; -8 dBm
+                    <span class="onu-badge onu-bad">Sangat lemah</span> &lt; -28 dBm
+                    <span class="onu-badge onu-bad">Terlalu kuat</span> &gt; -8 dBm
                     <span class="onu-badge onu-unknown">Tidak terbaca</span> N/A</p>
             </div>
 
@@ -641,23 +711,48 @@
                 .onu-pon { display:flex;align-items:center;border:1px solid var(--rf-border,#e3e8ee);border-radius:10px;overflow:hidden;background:var(--rf-card,#fff) }
                 .onu-pon-pre { padding:9px 10px;background:var(--rf-soft,#f1f5f9);color:var(--rf-muted,#64748b);font-size:13px;border-right:1px solid var(--rf-border,#e3e8ee);white-space:nowrap }
                 .onu-pon input { border:0;outline:none;padding:9px 12px;font-size:14px;width:120px;background:transparent;color:var(--rf-head,#1e293b) }
+                .onu-pon-field .tm-select { height:42px;border:1px solid var(--rf-border,#e3e8ee);border-radius:10px;padding:0 36px 0 38px;font-size:13px;font-weight:600;color:var(--rf-text,#334155);background-color:var(--rf-card,#fff);outline:none;cursor:pointer;width:330px;max-width:100%;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a869a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center }
+                .onu-auto { display:flex;align-items:center;gap:6px;border:1px solid var(--rf-border,#e3e8ee);border-radius:10px;padding:0 10px;background:var(--rf-card,#fff);color:var(--rf-muted,#64748b) }
+                .onu-auto select { border:0;outline:none;background:transparent;padding:9px 0;font-size:13px;color:var(--rf-head,#1e293b) }
+                .onu-auto-sisa { font-size:12px;font-variant-numeric:tabular-nums;min-width:34px }
+                .onu-sumber { font-size:12px;font-weight:600;color:var(--rf-muted,#64748b) }
                 .onu-legend { display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px }
                 .onu-stat { margin-bottom:10px }
                 .onu-stat:empty { display:none;margin:0 }
                 /* kartu daftar ONU */
-                .onu-card { border:1px solid var(--rf-border,#e3e8ee);border-radius:14px;overflow:hidden;margin-top:14px }
-                .onu-card-head { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 14px;background:var(--rf-soft,#f8fafc);cursor:pointer;user-select:none }
-                .onu-card-head:hover { background:var(--rf-border,#eef2f7) }
-                .onu-card-title { display:flex;align-items:center;gap:8px;font-weight:700;color:var(--rf-head,#1e293b);font-size:14px }
-                .onu-card-title .ti { transition:transform .2s;font-size:18px }
-                .onu-card.tutup .onu-card-title .ti { transform:rotate(-90deg) }
+                .onu-card { border:1px solid var(--rf-border,#e3e8ee);border-radius:14px;overflow:hidden;margin-top:18px;transition:opacity .2s }
+                .onu-card.onu-memuat { opacity:.45;pointer-events:none }
+                .onu-card-head { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:20px 24px 6px }
+                .onu-card-title { display:flex;align-items:center;gap:14px;font-weight:700;color:var(--rf-head,#1e293b);font-size:17px;line-height:1.3 }
+                .onu-card-ic { width:44px;height:44px;flex:none;border-radius:10px;background:#eef3ff;color:#2f6bff;display:inline-flex;align-items:center;justify-content:center;font-size:20px }
+                .onu-card-sub { font-size:12px;font-weight:500;color:var(--rf-muted,#64748b);margin-top:4px }
+                .onu-stats { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;padding:16px 24px 6px }
+                .onu-stat-card { text-align:left;border:1px solid var(--rf-border,#e3e8ee);border-radius:12px;padding:14px 16px;background:var(--rf-card,#fff);cursor:pointer;transition:border-color .15s, box-shadow .15s }
+                .onu-stat-card:hover { border-color:#2f6bff }
+                .onu-stat-card.aktif { border-color:#2f6bff;box-shadow:0 0 0 3px rgba(47,107,255,.15) }
+                .onu-stat-label { display:flex;align-items:center;gap:7px;font-size:12.5px;margin-bottom:4px;font-weight:600;color:var(--rf-muted,#64748b) }
+                .onu-stat-dot { width:8px;height:8px;border-radius:50% }
+                .onu-stat-val { font-size:22px;font-weight:700;color:var(--rf-head,#1e293b);line-height:1.3;font-variant-numeric:tabular-nums }
                 .onu-count { color:var(--rf-muted,#64748b);font-weight:600;font-size:13px }
                 .onu-chips { display:flex;flex-wrap:wrap;gap:6px }
-                .onu-card.tutup #onuTabelWrap { display:none }
-                #onuTabelWrap { padding:12px 14px }
+                #onuTabelWrap { padding:20px 24px 22px }
                 #onuPanel .table-scroll table { min-width:0 }
                 #onuTable thead th { color:var(--rf-head,#1e293b) }
                 #onuTable tbody td { color:var(--rf-text,#334155) }
+                /* tabel ONU lebih lega: jarak sel, lebar kolom tetap, nama panjang boleh turun baris */
+                #onuTable { border-collapse:separate;border-spacing:0 }
+                #onuTable thead th { padding:12px 16px !important;font-size:12.5px;white-space:nowrap }
+                #onuTable tbody td { padding:13px 16px !important;vertical-align:middle;border-bottom:1px solid var(--rf-border,#eef2f7) }
+                #onuTable tbody tr:last-child td { border-bottom:0 }
+                #onuTable .onu-c-no { width:56px;text-align:center }
+                #onuTable tbody td:first-child { text-align:center;color:var(--rf-muted,#64748b) }
+                #onuTable .onu-c-onu { width:180px }
+                #onuTable .onu-c-rx { width:150px }
+                #onuTable .onu-c-status { width:140px }
+                #onuTable .onu-c-aksi { width:110px }
+                #onuTable td.onu-nama { white-space:normal;word-break:break-word;line-height:1.45;min-width:260px }
+                #onuTabelWrap .onu-toolbar, #onuTabelWrap > .flex { gap:10px 12px }
+                #onuTabelWrap .rfo-footer { padding-top:14px }
                 .onu-raw-wrap { margin:0 }
                 #onuRaw { margin-top:8px;max-height:260px;overflow:auto;background:#0f172a;color:#e2e8f0;padding:12px;border-radius:10px;font-size:12px;white-space:pre-wrap }
                 .onu-rx { font-variant-numeric:tabular-nums;font-weight:600 }
@@ -676,7 +771,10 @@
                     urlAkun: "<?= site_url('NetmonZte/onu-akun') ?>",
                     urlData: "<?= site_url('NetmonZte/onu-data') ?>",
                     urlDetail: "<?= site_url('NetmonZte/onu-detail') ?>",
-                    urlNama: "<?= site_url('NetmonZte/onu-nama') ?>"
+                    urlNama: "<?= site_url('NetmonZte/onu-nama') ?>",
+                    urlRiwayat: "<?= site_url('NetmonZte/onu-riwayat') ?>",
+                    urlLive: "<?= site_url('NetmonZte/onu-live') ?>",
+                    adaAkun: <?= $oltAkun ? 'true' : 'false' ?>
                 };
                 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
@@ -693,7 +791,7 @@
                     });
                     btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Menguji login...';
                     fetch(ONU.urlAkun, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body })
-                        .then(r => r.json())
+                        .then(jsonNz)
                         .then(res => {
                             Swal.fire({ icon: res.ok ? 'success':'error', title: res.ok ? 'Tersimpan':'Gagal', text: res.pesan, confirmButtonColor:'#2f6bff' });
                             if (res.ok) { document.getElementById('sshPass').value=''; setTimeout(()=>location.reload(), 900); }
@@ -707,17 +805,34 @@
                     return '<span class="onu-badge '+kelas+'">'+esc(label)+'</span>';
                 }
 
-                // Tutup / buka tabel daftar ONU
-                function toggleTabelOnu() { document.getElementById('onuCard').classList.toggle('tutup'); }
-                function bukaTabelOnu() { document.getElementById('onuCard').classList.remove('tutup'); }
-
+                // Kartu statistik per status (English). Klik kartu = filter Status tabel; Total ONUs = semua status.
                 function ringkasOnu(rows) {
-                    const c = { good:0, warn:0, bad:0, unknown:0 };
-                    rows.forEach(r => c[r.kelas] = (c[r.kelas] || 0) + 1);
-                    const chip = (k, label, n) => n ? '<span class="onu-badge '+k+'">'+label+' '+n+'</span>' : '';
-                    document.getElementById('onuRingkas').innerHTML =
-                        chip('onu-good','Normal',c.good) + chip('onu-warn','Lemah',c.warn) + chip('onu-bad','Buruk',c.bad) + chip('onu-unknown','N/A',c.unknown);
+                    const hit = label => rows.filter(r => r.label === label).length;
+                    const kartu = [
+                        ['', 'Total ONUs', rows.length, '#2f6bff'],
+                        ['Normal', 'Normal', hit('Normal'), '#059669'],
+                        ['Lemah', 'Weak', hit('Lemah'), '#d97706'],
+                        ['Sangat lemah', 'Very Weak', hit('Sangat lemah'), '#dc2626'],
+                        ['Terlalu kuat', 'Too Strong', hit('Terlalu kuat'), '#be185d'],
+                        ['Tidak terbaca', 'N/A', hit('Tidak terbaca'), '#64748b'],
+                    ];
+                    const aktif = document.getElementById('onuFilterStatus').value;
+                    document.getElementById('onuRingkas').innerHTML = kartu.map(([nilai, label, n, warna]) =>
+                        '<button type="button" class="onu-stat-card'+(nilai === aktif ? ' aktif' : '')+'" data-status="'+esc(nilai)+'" title="Filter: '+esc(label)+'">'
+                        + '<span class="onu-stat-label"><span class="onu-stat-dot" style="background:'+warna+'"></span>'+esc(label)+'</span>'
+                        + '<span class="onu-stat-val">'+n+'</span></button>').join('');
                 }
+                function tandaiKartuStatus() {
+                    const v = document.getElementById('onuFilterStatus').value;
+                    document.querySelectorAll('.onu-stat-card').forEach(b => b.classList.toggle('aktif', b.dataset.status === v));
+                }
+                document.getElementById('onuRingkas').addEventListener('click', e => {
+                    const b = e.target.closest('.onu-stat-card');
+                    if (!b) return;
+                    const s = document.getElementById('onuFilterStatus');
+                    s.value = b.dataset.status;
+                    s.dispatchEvent(new Event('change'));
+                });
 
                 let onuDT = null;               // instance DataTable tabel ONU
                 const onuRowIndex = {};         // id ONU -> indeks baris DataTable (untuk isi nama)
@@ -788,36 +903,84 @@
                     onuDT.draw();
                 }
 
-                function muatOnu() {
+                let onuSibuk = false;     // sedang memuat (auto refresh menunggu)
+                let onuAntre = null;      // permintaan muat yang datang saat masih memuat (mis. ganti PON)
+                let onuPonAktif = null;   // PON yang sedang tampil di tabel
+
+                // Respon JSON seragam: penolakan hak akses AuthFilter ({status:false, message}) dan sesi habis
+                // (halaman login HTML) diubah menjadi {ok:false, pesan} agar tidak tampil 'undefined'.
+                function jsonNz(r) {
+                    return r.text().then(teks => {
+                        let res;
+                        try { res = JSON.parse(teks); } catch (e) { return { ok: false, pesan: 'Sesi habis atau respon server tidak valid. Muat ulang halaman / login lagi.' }; }
+                        if (res && res.ok === undefined && res.status === false) return { ok: false, pesan: res.message || 'Akses ditolak.' };
+                        return res;
+                    });
+                }
+
+                function fmtWaktu(s) {
+                    if (!s) return '';
+                    const d = new Date(String(s).replace(' ', 'T'));
+                    return isNaN(d) ? s : d.toLocaleString('id-ID', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+                }
+
+                // opsi.mode: 'live' = SSH ke OLT (tombol), 'auto' = hasil sinkron cron bila masih segar, selain itu
+                // SSH (auto refresh), 'db' = hanya dari database (saat halaman dibuka).
+                // opsi.pertahankan: filter, pencarian, jumlah baris & halaman tabel tidak di-reset (auto refresh).
+                function muatOnu(opsi) {
+                    opsi = Object.assign({ mode: 'live', pertahankan: false }, opsi || {});
                     const pon = document.getElementById('ponPort').value.trim();
                     const btn = document.getElementById('btnOnu');
                     const stat = document.getElementById('onuStatus');
                     const tbody = document.getElementById('onuBody');
                     const card = document.getElementById('onuCard');
-                    btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Membaca OLT...';
-                    stat.textContent = 'Menghubungi OLT lewat SSH untuk PON ' + pon + '...';
-                    card.classList.add('hidden');
-                    fetch(ONU.urlData, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, pon}) })
-                        .then(r => r.json())
+                    if (onuSibuk) { if (opsi.mode !== 'auto' || !opsi.pertahankan) onuAntre = opsi; return; }
+                    const simpan = (opsi.pertahankan && onuDT && pon === onuPonAktif) ? {
+                        status: document.getElementById('onuFilterStatus').value,
+                        cari: document.getElementById('onuSearch').value,
+                        page: onuDT.page(), len: onuDT.page.len()
+                    } : null;
+                    onuSibuk = true;
+                    btn.disabled = true;
+                    if (opsi.mode === 'live') {
+                        btn.innerHTML = '<i class="ti ti-loader"></i> Membaca OLT...';
+                        stat.textContent = 'Mohon Ditunggu Sebentar';
+                        // tabel lama tetap tampil (diredupkan) sampai data baru datang: bila OLT gagal dibaca, data lama tidak hilang
+                        card.classList.add('onu-memuat');
+                    } else if (!simpan) {
+                        stat.textContent = 'Mohon Ditunggu Sebentar';
+                    }
+                    fetch(ONU.urlData, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, pon, mode:opsi.mode}) })
+                        .then(jsonNz)
                         .then(res => {
                             const rawWrap = document.getElementById('onuRawWrap');
                             const raw = document.getElementById('onuRaw');
-                            if (res.raw !== undefined) { rawWrap.classList.remove('hidden'); raw.textContent = res.raw || '(output kosong dari OLT)'; } else { rawWrap.classList.add('hidden'); }
+                            if (res.raw !== undefined) { rawWrap.classList.remove('hidden'); raw.textContent = res.raw || '(output kosong dari OLT)'; }
+                            else if (!simpan) { rawWrap.classList.add('hidden'); }
                             if (!res.ok) { stat.textContent = res.pesan; return; }
+                            if (res.kosong) { stat.textContent = 'Belum ada data ONU tersimpan untuk PON ' + pon + ' (PON kosong atau belum disinkron). Klik "Refresh dari OLT" untuk membaca langsung.'; return; }
 
                             const rows = res.rows || [];
                             card.classList.remove('hidden');
-                            bukaTabelOnu();
                             ringkasOnu(rows);
                             resetOnuTable();
+                            onuPonAktif = res.pon;
+                            labelPon(res.pon, rows);
+                            document.getElementById('onuSub').textContent = (res.sumber === 'db' ? 'Auto sync' : 'Live from OLT') + ' · ' + fmtWaktu(res.waktu);
+                            const judulPon = n => n + ' ' + (n === 1 ? 'ONU' : 'ONUs') + ' on PON ' + res.pon;
                             if (!rows.length) {
-                                document.getElementById('onuJudul').textContent = '0 ONU pada PON ' + res.pon;
-                                stat.textContent = 'Tidak ada ONU terbaca pada PON ' + esc(res.pon) + '. Cek "Output mentah dari OLT".';
+                                document.getElementById('onuJudul').textContent = judulPon(0);
+                                // port tanpa ONU (mis. 'port down' di Traffic Monitoring) adalah kondisi normal, bukan error
+                                const opsi = [...document.getElementById('ponPort').options].find(o => o.value === res.pon);
+                                stat.textContent = opsi && opsi.dataset.down
+                                    ? 'PON ' + res.pon + ' belum ada ONU (port down di Traffic Monitoring).'
+                                    : 'Tidak ada ONU di PON ' + res.pon + '. Bila seharusnya ada, cek "Output mentah dari OLT".';
                                 tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:16px">Kosong.</td></tr>';
                                 isiDropdownNama();
+                                ++onuGen; // hentikan pemuatan nama PON sebelumnya
                                 return;
                             }
-                            document.getElementById('onuJudul').textContent = rows.length + ' ONU terbaca pada PON ' + res.pon;
+                            document.getElementById('onuJudul').textContent = judulPon(rows.length);
                             stat.textContent = '';
                             const urut = { good:3, warn:2, unknown:1, bad:0 };
                             for (const k in onuRowIndex) delete onuRowIndex[k];
@@ -830,12 +993,24 @@
                                     '<td data-search="'+esc(r.label)+'" data-order="'+(urut[r.kelas] ?? 0)+'">'+badge(r.kelas,r.label)+'</td>'+
                                     '<td><button type="button" class="onu-btn-detail" onclick="detailOnu(\''+esc(r.id)+'\')"><i class="ti ti-info-circle"></i> Detail</button></td></tr>';
                             }).join('');
-                            // tabel baru: filter & pencarian lama dikosongkan agar sama dengan isi tabel
-                            document.getElementById('onuFilterStatus').value = '';
-                            document.getElementById('onuFilterNama').value = '';
-                            document.getElementById('onuSearch').value = '';
+                            if (!simpan) {
+                                // tabel baru: filter & pencarian lama dikosongkan agar sama dengan isi tabel
+                                document.getElementById('onuFilterStatus').value = '';
+                                document.getElementById('onuFilterNama').value = '';
+                                document.getElementById('onuSearch').value = '';
+                            }
                             initOnuTable();
                             isiDropdownNama();
+                            tandaiKartuStatus();
+                            if (simpan) {
+                                // kembalikan filter, pencarian, jumlah baris & halaman seperti sebelum dimuat ulang
+                                if (simpan.status) onuDT.column(4).search('^' + $.fn.dataTable.util.escapeRegex(simpan.status) + '$', true, false);
+                                if (simpan.cari) onuDT.search(simpan.cari);
+                                onuDT.page.len(simpan.len);
+                                terapkanFilterNama();
+                                const maks = Math.max(0, onuDT.page.info().pages - 1);
+                                onuDT.page(Math.min(simpan.page, maks)).draw(false);
+                            }
                             muatNama(rows, ++onuGen);
                         })
                         .catch(err => {
@@ -844,8 +1019,38 @@
                                 ? 'Respon server tidak valid (bukan JSON). Coba muat ulang halaman / login lagi.'
                                 : 'Permintaan gagal: ' + (err && err.message ? err.message : 'coba lagi.');
                         })
-                        .finally(() => { btn.disabled=false; btn.innerHTML='<i class="ti ti-list-search"></i> Tampilkan ONU'; });
+                        .finally(() => {
+                            card.classList.remove('onu-memuat');
+                            onuSibuk = false; autoUlang(); btn.disabled=false; btn.innerHTML='<i class="ti ti-refresh"></i> Refresh dari OLT';
+                            if (onuAntre) { const o = onuAntre; onuAntre = null; muatOnu(o); }
+                        });
                 }
+
+                // ====== Auto refresh selama halaman terbuka ======
+                let autoSisa = 0;
+                function autoMenit() { return parseInt(document.getElementById('onuAuto').value, 10) || 0; }
+                function autoUlang() { autoSisa = autoMenit() * 60; tampilAuto(); }
+                function tampilAuto() {
+                    const el = document.getElementById('onuAutoSisa');
+                    if (!autoMenit() || !onuPonAktif) { el.textContent = ''; return; }
+                    el.textContent = onuSibuk ? '...' : Math.floor(autoSisa / 60) + ':' + String(autoSisa % 60).padStart(2, '0');
+                }
+                (function () {
+                    const sel = document.getElementById('onuAuto');
+                    const tersimpan = localStorage.getItem('nzte_auto');
+                    sel.value = (tersimpan !== null && [...sel.options].some(o => o.value === tersimpan)) ? tersimpan : '5';
+                    sel.addEventListener('change', () => { localStorage.setItem('nzte_auto', sel.value); autoUlang(); });
+                    autoUlang();
+                    setInterval(() => {
+                        if (!autoMenit() || !onuPonAktif || onuSibuk) { tampilAuto(); return; }
+                        if (document.hidden) return;   // tab tidak dilihat: jeda, tidak membebani OLT
+                        if (--autoSisa <= 0) {
+                            document.getElementById('ponPort').value = onuPonAktif;
+                            muatOnu({ mode: 'auto', pertahankan: true });
+                        }
+                        tampilAuto();
+                    }, 1000);
+                })();
 
                 // Isi kolom Nama/No. Pelanggan di latar belakang lewat API DataTable (agar ikut search & export)
                 // Nama/No. Pelanggan: yang sudah ada di cache server (< 5 menit) langsung tampil dari onu-data;
@@ -854,9 +1059,14 @@
                 function muatNama(rows, gen) {
                     const stat = document.getElementById('onuStatus');
                     const total = rows.length;
-                    let selesai = rows.filter(r => r.nama !== undefined).length;
-                    const antre = rows.filter(r => r.nama === undefined).map(r => r.id);
+                    // nama belum ada -> dibaca; nama ada tapi lebih tua dari 5 menit -> tetap tampil, diperbarui di latar belakang
+                    let selesai = rows.filter(r => r.nama !== undefined && r.namaSegar !== false).length;
+                    const antre = rows.filter(r => r.nama === undefined || r.namaSegar === false).map(r => r.id);
                     const sudahUlang = {};
+                    // nama tersimpan: dipakai lagi bila pembaruan dari OLT gagal (jangan ditimpa '-')
+                    const lama = {};
+                    rows.forEach(r => { if (r.nama !== undefined) lama[r.id] = r.nama; });
+                    const cadangan = onu => lama[onu] !== undefined ? lama[onu] : '-';
                     const chunk = 64, jalur = 1;   // OLT melayani sesi SSH paralel lebih lambat: 1 sesi, 64 ONU per permintaan
                     let aktif = 0;
                     const mulai = Date.now();
@@ -868,7 +1078,7 @@
                     function progres() {
                         if (gen !== onuGen) return;
                         stat.textContent = selesai < total
-                            ? 'Membaca nama pelanggan dari OLT: ' + selesai + ' / ' + total + ' ...'
+                            ? 'Membaca / memperbarui nama pelanggan dari OLT: ' + selesai + ' / ' + total + ' ...'
                             : '';
                     }
                     function ambil() {
@@ -884,16 +1094,16 @@
                         const part = antre.splice(0, chunk);
                         aktif++;
                         fetch(ONU.urlNama, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, onus:part.join(',')}) })
-                            .then(r => r.json())
+                            .then(jsonNz)
                             .then(res => {
                                 const data = (res.ok && res.data) ? res.data : {};
                                 part.forEach(onu => {
                                     if (data[onu]) { isi(onu, data[onu].name || '-'); selesai++; }
                                     else if (res.ok && !sudahUlang[onu]) { sudahUlang[onu] = 1; antre.push(onu); } // belum sempat terbaca: ulang sekali
-                                    else { isi(onu, '-'); selesai++; }
+                                    else { isi(onu, cadangan(onu)); selesai++; }
                                 });
                             })
-                            .catch(() => part.forEach(onu => { isi(onu, '-'); selesai++; }))
+                            .catch(() => part.forEach(onu => { isi(onu, cadangan(onu)); selesai++; }))
                             .finally(() => { aktif--; if (gen === onuGen && onuDT) { onuDT.draw(false); isiDropdownNama(); } progres(); ambil(); });
                     }
                     progres();
@@ -903,6 +1113,7 @@
 
                 // ====== Filter status, pencarian, reset ======
                 document.getElementById('onuFilterStatus').addEventListener('change', function () {
+                    tandaiKartuStatus();
                     if (!onuDT) return;
                     const v = this.value;
                     onuDT.column(4).search(v ? '^' + $.fn.dataTable.util.escapeRegex(v) + '$' : '', true, false).draw();
@@ -949,21 +1160,23 @@
                     document.getElementById('onuFilterStatus').value = '';
                     document.getElementById('onuFilterNama').value = '';
                     document.getElementById('onuSearch').value = '';
+                    tandaiKartuStatus();
                     if (onuDT) { onuDT.column(4).search(''); onuDT.column(2).search(''); onuDT.search('').draw(); }
                 });
 
+                // baris & judul seksi tabel info di popup Detail (gaya di .onu-info)
                 function barisInfo(label, nilai) {
                     if (nilai === undefined || nilai === null || nilai === '') return '';
-                    return '<tr><td style="padding:5px 10px;color:#64748b;white-space:nowrap">'+esc(label)+'</td><td style="padding:5px 10px;font-weight:600">'+esc(nilai)+'</td></tr>';
+                    return '<tr><td class="onu-info-l">'+esc(label)+'</td><td class="onu-info-v">'+esc(nilai)+'</td></tr>';
                 }
                 function seksiInfo(judul) {
-                    return '<tr><td colspan="2" style="padding:14px 10px 5px;font-weight:700;color:#1e293b;border-bottom:1px solid #e3e8ee">'+esc(judul)+'</td></tr>';
+                    return '<tr class="onu-info-seksi"><td colspan="2">'+esc(judul)+'</td></tr>';
                 }
 
                 function detailOnu(onu) {
                     Swal.fire({ title:'Membaca ONU '+esc(onu), html:'<i class="ti ti-loader"></i> Menghubungi OLT...', allowOutsideClick:false, didOpen:()=>Swal.showLoading() });
                     fetch(ONU.urlDetail, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, onu}) })
-                        .then(r => r.json())
+                        .then(jsonNz)
                         .then(res => {
                             if (!res.ok) { Swal.fire({icon:'error',title:'Gagal',text:res.pesan}); return; }
                             const d = res.detail || {}, a = res.atten || {}, ip = res.iphost || {};
@@ -971,7 +1184,7 @@
                                 ? '<span class="onu-badge onu-good"><i class="ti ti-cloud-check"></i> Terkoneksi ke ACS</span>'
                                 : '<span class="onu-badge onu-unknown"><i class="ti ti-cloud-off"></i> Belum terkoneksi ke ACS</span>';
                             let html = '<div style="margin:2px 0 12px">'+acsBadge+'</div>';
-                            html += '<table style="width:100%;text-align:left;border-collapse:collapse">';
+                            html += '<table class="onu-info">';
                             html += seksiInfo('Informasi ONU');
                             html += barisInfo('Nama / No. Pelanggan', d.name);
                             html += barisInfo('Serial Number', d.sn);
@@ -995,13 +1208,241 @@
                             html += barisInfo('Second DNS', ip.dns2);
                             html += barisInfo('MAC Address', ip.mac);
                             html += barisInfo('DHCP', ip.dhcp);
-                            if (!ip.ip && !ip.mac) html += '<tr><td colspan="2" style="padding:6px 10px;color:#94a3b8">IP management tidak terbaca.</td></tr>';
+                            if (!ip.ip && !ip.mac) html += '<tr><td colspan="2" class="onu-info-kosong">IP management tidak terbaca.</td></tr>';
                             html += '</table>';
-                            Swal.fire({ title:'ONU '+esc(onu), html, width:540, confirmButtonColor:'#2f6bff' });
+                            html += panelRiwayat();
+                            Swal.fire({ title:'ONU '+esc(onu), html, width:860, confirmButtonColor:'#2f6bff',
+                                didOpen: (el) => {
+                                    el.querySelectorAll('.tm-rentang button').forEach(b => b.addEventListener('click', () => riwayatOnu(onu, b.dataset.rentang)));
+                                    riwayatOnu(onu, rentangRiw);
+                                },
+                                willClose: () => { nomorRiw++; if (grafikRiw) { grafikRiw.destroy(); grafikRiw = null; } } });
                         })
                         .catch(() => Swal.fire({icon:'error',title:'Gagal',text:'Permintaan gagal, coba lagi.'}));
                 }
+
+                // ====== Grafik riwayat Rx power (dari sinkron cron) di popup Detail ======
+                // Tampilan sama dengan Traffic Monitoring: tombol rentang, 4 kartu ringkas, panel grafik gelap (assets/theme/nms-grafik.js)
+                const RENTANG_RIW = <?= json_encode(array_map(static fn ($r) => $r[0], \App\Libraries\OltSync::RENTANG_RIWAYAT)) ?>;
+                let rentangRiw = '24h', grafikRiw = null, nomorRiw = 0;
+                try { const r = localStorage.getItem('nzte.rentang'); if (RENTANG_RIW[r] && r !== '5m') rentangRiw = r; } catch (e) {}
+                const fmtDbm = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(2) + ' dBm' : '-';
+                const warnaRx = v => v === null ? '' : (v >= -8 ? '#be185d' : v < -28 ? '#dc2626' : v < -25 ? '#d97706' : '#059669');
+
+                function panelRiwayat() {
+                    const kartu = (id, ikon, warna, label, sub) => '<div class="tm-mini"><div class="tm-mini-label"><i class="ti '+ikon+'" style="color:'+warna+'"></i> '+label+'</div>'
+                        + '<div class="tm-mini-value" id="'+id+'">-</div><div class="rb-sub onu-riw-sub" '+(sub ? 'id="'+sub+'"' : '')+'>&nbsp;</div></div>';
+                    return '<div class="onu-riw" id="onuRiw">'
+                        + '<div class="onu-riw-head"><div class="tm-if-nama"><i class="ti ti-chart-line"></i> Riwayat Rx Power</div>'
+                        + '<div class="tm-rentang" role="group" aria-label="Rentang grafik">'
+                        + Object.keys(RENTANG_RIW).map(k => '<button type="button" data-rentang="'+k+'">'+RENTANG_RIW[k]+'</button>').join('') + '</div></div>'
+                        + '<div class="onu-riw-grid">'
+                        + kartu('riwNow', 'ti-antenna-bars-5', '#2f6bff', 'Rx Terakhir', 'riwNowWaktu')
+                        + kartu('riwAvg', 'ti-math-avg', '#16a34a', 'Rata-rata', 'riwLabel1')
+                        + kartu('riwMin', 'ti-trending-down', '#dc2626', 'Terendah (terburuk)', 'riwLabel2')
+                        + kartu('riwMax', 'ti-trending-up', '#f59e0b', 'Tertinggi', 'riwLabel3')
+                        + '</div>'
+                        + '<div class="tm-chart-box"><canvas id="grafikRiw"></canvas>'
+                        + '<div id="riwKosong" class="tm-chart-kosong" hidden><i class="ti ti-chart-line"></i> <span>Belum ada riwayat Rx pada rentang ini.</span></div></div>'
+                        + '<p class="onu-riw-live" id="riwInfo" hidden><i class="ti ti-activity"></i> <span></span></p>'
+                        + '<p class="onu-riw-catat"><i class="ti ti-info-circle"></i> 5 Menit = live dari OLT. Rentang lain dari sinkron otomatis tiap 5 menit. Garis putus: batas Lemah -25 dBm &amp; Sangat lemah -28 dBm (tampil bila masuk skala).</p>'
+                        + '</div>';
+                }
+
+                // garis batas Lemah (-25) & Sangat lemah (-28): digambar plugin (bukan dataset) agar tidak ikut menentukan
+                // skala sumbu Y. Sumbu Y mengikuti data (zoom) sehingga naik-turun kecil terlihat seperti Traffic Monitoring.
+                if (window.Chart && !Chart.registry.plugins.get('nzteBatas')) {
+                    Chart.register({ id: 'nzteBatas', afterDatasetsDraw(c) {
+                        if (!c.$batas) return;
+                        const y = c.scales.y, a = c.chartArea, k = c.ctx;
+                        [[-25, '#eab839', 'Lemah -25'], [-28, '#e24d42', 'Sangat lemah -28']].forEach(([v, w, teks]) => {
+                            if (v < y.min || v > y.max) return;
+                            const py = y.getPixelForValue(v);
+                            k.save(); k.setLineDash([5, 4]); k.lineWidth = 1; k.strokeStyle = w;
+                            k.beginPath(); k.moveTo(a.left, py); k.lineTo(a.right, py); k.stroke();
+                            k.setLineDash([]); k.fillStyle = w; k.font = '600 10px sans-serif'; k.textAlign = 'right';
+                            k.fillText(teks, a.right - 4, py - 4); k.restore();
+                        });
+                    } });
+                }
+
+                function skalaRiw(nilai) {
+                    const y = grafikRiw.options.scales.y;
+                    if (!nilai.length) { y.min = -30; y.max = -15; return; }
+                    const lo = Math.min(...nilai), hi = Math.max(...nilai);
+                    const pad = Math.max(0.5, (hi - lo) * 0.25);
+                    y.min = Math.floor((lo - pad) * 2) / 2;
+                    y.max = Math.ceil((hi + pad) * 2) / 2;
+                }
+
+                function isiKartuRiw(data, labelRentang) {
+                    const v = data.map(p => p.rx).filter(x => typeof x === 'number');
+                    const akhir = [...data].reverse().find(p => p.rx !== null);
+                    const isi = (id, nilai) => { const el = document.getElementById(id); if (!el) return; el.textContent = fmtDbm(nilai); el.style.color = warnaRx(typeof nilai === 'number' ? nilai : null); };
+                    isi('riwNow', akhir ? akhir.rx : null);
+                    isi('riwAvg', v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
+                    isi('riwMin', v.length ? Math.min(...v) : null);
+                    isi('riwMax', v.length ? Math.max(...v) : null);
+                    const w = document.getElementById('riwNowWaktu');
+                    if (w) w.textContent = akhir ? 'Sampel ' + new Date(akhir.ms).toLocaleTimeString('id-ID') : '-';
+                    ['riwLabel1', 'riwLabel2', 'riwLabel3'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = labelRentang + ' terakhir (' + v.length + ' sampel)'; });
+                    return v;
+                }
+
+                // tampilkan data [{ms, rx, olt_rx}] ke grafik
+                function gambarRiw(data, perDetik) {
+                    const label = data.map(p => {
+                        const d = new Date(p.ms);
+                        if (perDetik) return d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+                        return RENTANG_RIW[rentangRiw].indexOf('Hari') > 0
+                            ? d.toLocaleString('id-ID', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
+                            : d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
+                    });
+                    grafikRiw.data.labels = label;
+                    grafikRiw.data.datasets[0].data = data.map(p => p.rx);
+                    grafikRiw.data.datasets[1].data = perDetik ? data.map(p => p.olt_rx ?? null) : [];
+                    const v = isiKartuRiw(data, RENTANG_RIW[rentangRiw]);
+                    skalaRiw(v.concat(perDetik ? data.map(p => p.olt_rx).filter(x => typeof x === 'number') : []));
+                    grafikRiw.update('none');
+                    document.getElementById('riwKosong').hidden = data.length > 0;
+                }
+
+                function infoRiw(teks, galat) {
+                    const el = document.getElementById('riwInfo');
+                    if (!el) return;
+                    el.hidden = !teks;
+                    el.classList.toggle('is-galat', !!galat);
+                    el.lastElementChild.textContent = teks || '';
+                }
+
+                function riwayatOnu(onu, rentang) {
+                    const box = document.getElementById('onuRiw');
+                    if (!box || !window.NmsGrafik) return;
+                    rentangRiw = RENTANG_RIW[rentang] ? rentang : '24h';
+                    // 5 Menit (live SSH) tidak diingat: popup berikutnya tidak langsung membuka sesi SSH terus-menerus
+                    if (rentangRiw !== '5m') { try { localStorage.setItem('nzte.rentang', rentangRiw); } catch (e) {} }
+                    box.querySelectorAll('.tm-rentang button').forEach(b => b.classList.toggle('is-active', b.dataset.rentang === rentangRiw));
+                    if (!grafikRiw) {
+                        grafikRiw = NmsGrafik.buat(document.getElementById('grafikRiw'), [], [
+                            { label: 'Rx ONU (down)', borderColor: NmsGrafik.WARNA.biru, fill: 'start' },
+                            { label: 'Rx OLT (up)', borderColor: NmsGrafik.WARNA.hijau, fill: false }
+                        ], fmtDbm);
+                        grafikRiw.$batas = true;
+                        const y = grafikRiw.options.scales.y;
+                        y.beginAtZero = false;
+                        y.ticks.callback = v => (+v).toFixed(1) + ' dBm';
+                        // legenda hanya untuk seri yang berisi data (Rx OLT hanya ada di 5 Menit live)
+                        grafikRiw.options.plugins.legend.labels.filter = (i, d) => (d.datasets[i.datasetIndex].data || []).length > 0;
+                    }
+                    const nomor = ++nomorRiw;
+                    infoRiw('');
+                    if (rentangRiw === '5m') return liveRiw(onu, nomor, box);
+
+                    box.classList.add('is-muat');
+                    fetch(ONU.urlRiwayat, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, onu, rentang:rentangRiw}) })
+                        .then(jsonNz)
+                        .then(res => {
+                            if (nomor !== nomorRiw || !document.getElementById('onuRiw') || !grafikRiw) return;
+                            box.classList.remove('is-muat');
+                            const kosong = document.getElementById('riwKosong');
+                            kosong.lastElementChild.textContent = !res.ok ? (res.pesan || 'Gagal memuat riwayat.')
+                                : !res.siap ? 'Riwayat belum aktif (jalankan database/d_olt_onu.sql & sinkron otomatis).'
+                                : 'Belum ada riwayat Rx pada rentang ini.';
+                            const data = ((res.ok && res.siap && res.data) || []).map(p => ({ ms: new Date(p.t.replace(' ', 'T')).getTime(), rx: p.rx }));
+                            gambarRiw(data, false);
+                        })
+                        .catch(() => {
+                            if (nomor !== nomorRiw || !document.getElementById('onuRiw')) return;
+                            box.classList.remove('is-muat');
+                            const kosong = document.getElementById('riwKosong');
+                            kosong.lastElementChild.textContent = 'Gagal memuat riwayat.';
+                            kosong.hidden = false;
+                        });
+                }
+
+                // 5 Menit live: tiap permintaan membaca OLT +-15 detik (sampel tiap +-2 detik), lalu langsung diminta lagi
+                // selama popup terbuka dan rentang masih 5 Menit. Jendela grafik bergeser, menyimpan 5 menit terakhir.
+                async function liveRiw(onu, nomor, box) {
+                    let buf = [], gagal = 0;
+                    gambarRiw(buf, true);
+                    box.classList.add('is-muat');
+                    infoRiw('Mengambil Rx langsung dari OLT...');
+                    while (nomor === nomorRiw && document.getElementById('onuRiw')) {
+                        try {
+                            const res = await fetch(ONU.urlLive, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, onu}) }).then(jsonNz);
+                            if (nomor !== nomorRiw || !grafikRiw) return;
+                            if (!res.ok) throw new Error(res.pesan || 'gagal');
+                            gagal = 0;
+                            const batas = Date.now() - 300000;
+                            buf = buf.concat(res.data || []).filter(p => p.ms >= batas);
+                            box.classList.remove('is-muat');
+                            gambarRiw(buf, true);
+                            infoRiw('Live dari OLT · sampel tiap ±2 detik · ' + buf.length + ' sampel');
+                        } catch (e) {
+                            if (nomor !== nomorRiw) return;
+                            box.classList.remove('is-muat');
+                            infoRiw('Gagal membaca OLT (' + (e.message || 'koneksi') + '), mencoba lagi...', true);
+                            if (++gagal >= 5) { infoRiw('Berhenti: OLT tidak bisa dibaca 5 kali berturut-turut. Pilih 5 Menit lagi untuk mencoba.', true); return; }
+                            await new Promise(r => setTimeout(r, 3000));
+                        }
+                    }
+                }
+
+                // ====== Dropdown PON (gpon_olt) ======
+                // teks opsi PON diperbarui dengan jumlah ONU & ONU bermasalah hasil muat terakhir
+                function labelPon(pon, rows) {
+                    const o = [...document.getElementById('ponPort').options].find(x => x.value === pon);
+                    if (!o) return;
+                    const masalah = rows.filter(r => r.kelas === 'warn' || r.kelas === 'bad').length;
+                    const na = rows.filter(r => r.kelas === 'unknown').length;
+                    o.textContent = 'gpon_olt-' + pon + ' · ' + rows.length + ' ONU' + (masalah ? ' · ' + masalah + ' bermasalah' : '') + (na ? ' · ' + na + ' N/A' : '') + (o.dataset.down ? ' · port down' : ''); // status port dari Traffic Monitoring tetap ditampilkan
+                }
+                (function () {
+                    const sel = document.getElementById('ponPort');
+                    sel.addEventListener('change', function () {
+                        // langsung tampilkan: pakai hasil sinkron bila masih segar, selain itu baca dari OLT
+                        muatOnu({ mode: 'auto' });
+                    });
+                })();
+
+                // Halaman dibuka: langsung tampilkan hasil sinkron terakhir PON terakhir (tanpa SSH)
+                if (ONU.adaAkun && document.getElementById('ponPort').value) muatOnu({ mode: 'db' });
             </script>
+            <style>
+                /* grafik riwayat Rx: salinan gaya Traffic Monitoring (tm-rentang, tm-mini, tm-chart-box) */
+                .onu-riw { margin-top:16px;border-top:1px solid #e3e8ee;padding-top:14px;text-align:left }
+                .onu-riw-head { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px }
+                .onu-riw-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px }
+                .onu-riw-sub { font-size:11px }
+                .onu-riw-catat { font-size:11.5px;color:#64748b;margin-top:8px }
+                /* tabel info popup Detail */
+                .onu-info { width:100%;text-align:left;border-collapse:collapse;font-size:13.5px }
+                .onu-info td { padding:9px 14px;border-bottom:1px solid #f1f5f9;vertical-align:top }
+                .onu-info-l { width:34%;color:#64748b;white-space:nowrap }
+                .onu-info-v { font-weight:600;color:#1e293b;word-break:break-word }
+                .onu-info tr:not(.onu-info-seksi):hover td { background:#f8fafc }
+                .onu-info-seksi td { padding:18px 14px 8px;font-weight:700;font-size:14px;color:#1e293b;border-bottom:2px solid #e3e8ee }
+                .onu-info-seksi:first-child td { padding-top:6px }
+                .onu-info-kosong { color:#94a3b8 !important;font-style:italic }
+                .onu-riw-grid { gap:12px }
+                .onu-riw-live { font-size:12px;font-weight:600;color:#059669;margin-top:8px } .onu-riw-live[hidden] { display:none } .onu-riw-live.is-galat { color:#dc2626 }
+                .tm-rentang { display:inline-flex;border:1px solid var(--rf-border,#e3e8ee);border-radius:8px;overflow:hidden }
+                .tm-rentang button { padding:7px 12px;font-size:12.5px;font-weight:600;color:var(--rf-muted,#64748b);background:var(--rf-card,#fff);border:0;cursor:pointer }
+                .tm-rentang button + button { border-left:1px solid var(--rf-border,#e3e8ee) }
+                .tm-rentang button.is-active { background:#2f6bff;color:#fff }
+                .tm-if-nama { font-size:15px;font-weight:700;color:var(--rf-text,#1e293b) }
+                .tm-mini { border:1px solid var(--rf-border,#e3e8ee);border-radius:10px;padding:12px 14px;background:var(--rf-soft,#f8fafc) }
+                .tm-mini-label { font-size:12px;color:var(--rf-muted,#64748b);margin-bottom:6px;font-weight:600 }
+                .tm-mini-value { font-size:18px;font-weight:700;color:var(--rf-text,#1e293b);line-height:1.3;font-variant-numeric:tabular-nums }
+                .tm-chart-box { position:relative;height:300px;padding:14px;background:#181b1f;border:1px solid #2c3036;border-radius:6px }
+                .tm-chart-kosong { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;color:#a5abb5;font-size:14px }
+                .tm-chart-kosong[hidden] { display:none }
+                .tm-chart-box canvas { transition:opacity .2s ease }
+                .onu-riw.is-muat .tm-chart-box canvas { opacity:.35 }
+                .onu-riw.is-muat .tm-chart-kosong { display:none }
+                .onu-riw.is-muat .tm-chart-box::after { content:"Memuat data...";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#e3e5e8 }
+                @media (max-width:640px) { .onu-riw-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } .tm-chart-box { height:240px } .tm-rentang button { padding:6px 8px } }
+            </style>
             <?php endif; ?>
         </div>
     </div>

@@ -67,6 +67,7 @@ class DataExportService
         'd_switch'             => 'Data Switch',
         'd_olt'                => 'Data OLT',
         'd_olt_ssh'            => 'NetMon ZTE - Akun SSH OLT',
+        'd_olt_onu'            => 'NetMon ZTE - Data ONU (sinkron)',
         'd_kmz'                => 'KMZ (daftar file)',
         'd_bast_corporate'     => 'BAST Corporate (daftar dokumen)',
         'd_bast_alfamidi'      => 'BAST Alfamidi (daftar dokumen)',

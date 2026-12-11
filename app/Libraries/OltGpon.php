@@ -64,7 +64,9 @@ class OltGpon
     public static function parsePorts(string $teks): array
     {
         preg_match_all('#gpon[-_](?:onu|olt)[-_](\d{1,3}/\d{1,3}/\d{1,3})#i', $teks, $m);
-        $unik = array_values(array_unique($m[1] ?? []));
+        // ZTE C600 "show gpon onu state": baris diawali OnuIndex tanpa awalan, mis. "1/1/1:12   enable ..."
+        preg_match_all('#^\s*(\d{1,3}/\d{1,3}/\d{1,3}):\d{1,4}\s#m', $teks, $m2);
+        $unik = array_values(array_unique(array_merge($m[1] ?? [], $m2[1] ?? [])));
         usort($unik, static function ($a, $b) {
             $pa = array_map('intval', explode('/', $a));
             $pb = array_map('intval', explode('/', $b));

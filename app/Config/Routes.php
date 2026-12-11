@@ -396,6 +396,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('NetmonZte/onu-detail', 'NetmonZte::onuDetail');
     $routes->post('NetmonZte/onu-nama', 'NetmonZte::onuNama');
     $routes->post('NetmonZte/onu-ports', 'NetmonZte::onuPorts');
+    $routes->post('NetmonZte/onu-riwayat', 'NetmonZte::onuRiwayat'); // riwayat Rx dari sinkron cron (php spark netmonzte:sync)
+    $routes->post('NetmonZte/onu-live', 'NetmonZte::onuLive'); // grafik 5 Menit: Rx satu ONU dibaca langsung tiap +-2 detik
 
     // Traffic Monitoring (dropdown NMS JWI Group): traffic RX/TX per interface device Device Monitoring,
     // dari polling SNMP v2c IF-MIB (otomatis selama halaman terbuka, atau cron: php spark devicemonitoring:poll)

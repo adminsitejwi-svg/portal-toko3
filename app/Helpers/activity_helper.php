@@ -152,6 +152,7 @@ if (! function_exists('activity_label_action')) {
                 'd_switch'             => 'Data Switch',
                 'd_olt'                => 'Data OLT',
                 'd_olt_ssh'            => 'NetMon ZTE - Akun SSH OLT',
+                'd_olt_onu'            => 'NetMon ZTE - Data ONU',
                 'd_monthly_report'     => 'Monthly Report',
                 'd_survey_report'      => 'Survey Report',
                 'd_survey_report_email_log' => 'Survey Report Email',

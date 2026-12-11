@@ -22,6 +22,10 @@ class TerminalSsh
 
     private ?SSH2 $ssh = null;
 
+    /** shellBanyak(): sesi shell sudah disiapkan (banner dibaca, paging dimatikan) & prompt yang dikenali. */
+    private bool $shellSiap = false;
+    private ?string $promptShell = null;
+
     /** @param string $ip IP hasil TerminalAlat::ipTujuan() */
     public function __construct(private string $ip, private int $port, private string $user, private string $password)
     {
@@ -33,7 +37,9 @@ class TerminalSsh
     /** Sidik kunci server SSH (dibaca sebelum login, jadi password belum terkirim). */
     public function sidik(): string
     {
-        $this->ssh = new SSH2($this->ip, $this->port, 10);
+        $this->ssh         = new SSH2($this->ip, $this->port, 10);
+        $this->shellSiap   = false;
+        $this->promptShell = null;
         $this->ssh->setTimeout(15);
         try {
             $kunci = $this->ssh->getServerPublicHostKey();
@@ -122,21 +128,24 @@ class TerminalSsh
      */
     public function shellBanyak(array $perintah, float $batasDetik = 120.0): array
     {
-        $this->ssh->setWindowSize(200, 500);
         $batas = microtime(true) + $batasDetik;
 
-        // layar awal (banner) sampai prompt pertama; prompt = baris terakhir yang berakhir # atau >
-        $awal  = $this->bacaSampaiPrompt(null, 2.0, $batas);
-        $prompt = null;
-        $baris  = preg_split('/\r\n|\r|\n/', rtrim(TerminalAlat::utf8($awal)));
-        $akhir  = trim((string) end($baris));
-        if (preg_match('/^[\w.\-()\/:@]{1,64}[#>]$/', $akhir)) {
-            $prompt = $akhir;
-        }
+        // sekali per koneksi: layar awal (banner) sampai prompt pertama, lalu matikan paging.
+        // Panggilan berikutnya pada koneksi yang sama langsung memakai prompt yang sudah dikenali.
+        if (! $this->shellSiap) {
+            $this->ssh->setWindowSize(200, 500);
+            $awal  = $this->bacaSampaiPrompt(null, 2.0, $batas);
+            $baris = preg_split('/\r\n|\r|\n/', rtrim(TerminalAlat::utf8($awal)));
+            $akhir = trim((string) end($baris));
+            // prompt = baris terakhir yang berakhir # atau > (mis. olt03-kla-idjb#)
+            $this->promptShell = preg_match('/^[\w.\-()\/:@]{1,64}[#>]$/', $akhir) ? $akhir : null;
 
-        // matikan paging bila didukung (ZTE ZXAN); "--More--" tetap ditangani bila tidak
-        $this->ssh->write("terminal length 0\r");
-        $this->bacaSampaiPrompt($prompt, 1.0, $batas);
+            // matikan paging bila didukung (ZTE ZXAN); "--More--" tetap ditangani bila tidak
+            $this->ssh->write("terminal length 0\r");
+            $this->bacaSampaiPrompt($this->promptShell, 1.0, $batas);
+            $this->shellSiap = true;
+        }
+        $prompt = $this->promptShell;
 
         $hasil = [];
         foreach ($perintah as $i => $cmd) {
@@ -147,7 +156,7 @@ class TerminalSsh
             $hasil[$i] = rtrim(TerminalAlat::utf8($this->bacaSampaiPrompt($prompt, 1.5, $batas)));
             // prompt tidak muncul lagi (mis. berubah): sisa perintah pakai cara lama (tunggu diam)
             if ($prompt !== null && ! str_ends_with($hasil[$i], $prompt)) {
-                $prompt = null;
+                $prompt = $this->promptShell = null;
             }
         }
 
@@ -225,6 +234,8 @@ class TerminalSsh
             }
             $this->ssh = null;
         }
+        $this->shellSiap   = false;
+        $this->promptShell = null;
     }
 
     public function __destruct()
