@@ -15,7 +15,7 @@ $baris = [
     'Kegiatan'     => $mt['kegiatan'],
     'Impact'       => $mt['impact'],
     'Start Waktu'  => $fmtWaktu($mt['waktu_mulai']),
-    'Closed Waktu' => $fmtWaktu($mt['waktu_selesai']),
+    'Closed Waktu' => ($mt['waktu_selesai'] ? $fmtWaktu($mt['waktu_selesai']) : 'Sampai dengan selesai'),
     'Estimasi'     => $mt['estimasi'],
 ];
 

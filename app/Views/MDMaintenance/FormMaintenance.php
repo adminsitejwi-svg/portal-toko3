@@ -464,7 +464,13 @@
                         </div>
                         <div class="rf-group">
                             <label class="rf-label" for="waktu_selesai"><i class="ti ti-clock-check" style="color:#16a34a"></i> Waktu Selesai Maintenance <span class="req">*</span></label>
-                            <input type="time" name="waktu_selesai" id="waktu_selesai" required value="<?= esc(old('waktu_selesai', null, false)) ?>" class="rf-input">
+                            <?php $sdSelesai = old('sd_selesai') === '1'; ?>
+                            <input type="time" name="waktu_selesai" id="waktu_selesai" <?= $sdSelesai ? 'style="display:none"' : 'required' ?> value="<?= esc(old('waktu_selesai', null, false)) ?>" class="rf-input">
+                            <!-- Teks tetap (tidak bisa diedit) saat "Sampai dengan selesai" dipilih -->
+                            <input type="text" id="waktu_selesai_teks" value="Sampai dengan selesai" readonly tabindex="-1" class="rf-input" style="<?= $sdSelesai ? '' : 'display:none;' ?>cursor:not-allowed;background:rgba(148,163,184,.15);font-weight:600">
+                            <label style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;cursor:pointer;user-select:none">
+                                <input type="checkbox" name="sd_selesai" id="sd_selesai" value="1" <?= $sdSelesai ? 'checked' : '' ?>> Sampai dengan selesai
+                            </label>
                         </div>
                     </div>
 
@@ -575,16 +581,25 @@
         });
         showLogo();
 
+        // ====== WAKTU SELESAI: SAMPAI DENGAN SELESAI ======
+        document.getElementById('sd_selesai').addEventListener('change', function() {
+            const jam = document.getElementById('waktu_selesai');
+            jam.style.display = this.checked ? 'none' : '';
+            jam.required = !this.checked;
+            document.getElementById('waktu_selesai_teks').style.display = this.checked ? '' : 'none';
+        });
+
         // ====== VALIDASI SEBELUM SUBMIT ======
         document.getElementById('mtForm').addEventListener('submit', function(e) {
             const perusahaan = document.getElementById('perusahaan').value;
             const start = document.getElementById('waktu_mulai').value;
-            const end = document.getElementById('waktu_selesai').value;
+            const sdSelesai = document.getElementById('sd_selesai').checked;
+            const end = sdSelesai ? 'sd' : document.getElementById('waktu_selesai').value;
             const wajib = ['tanggal', 'estimasi', 'kegiatan', 'impact', 'nama'].map(id => document.getElementById(id).value.trim());
 
             let msg = '';
             if (!perusahaan || !start || !end || wajib.includes('')) msg = 'Semua field bertanda * wajib diisi.';
-            else if (end < start) msg = 'Waktu selesai maintenance tidak boleh lebih awal dari waktu awal maintenance.';
+            else if (!sdSelesai && end < start) msg = 'Waktu selesai maintenance tidak boleh lebih awal dari waktu awal maintenance.';
 
             if (msg) {
                 e.preventDefault();

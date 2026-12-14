@@ -260,7 +260,8 @@ class MDMaintenance extends BaseController
             'perusahaan'    => 'required|in_list[' . implode(',', array_keys(MDMaintenanceModel::PERUSAHAAN)) . ']',
             'tanggal'       => 'required|valid_date[Y-m-d]',
             'waktu_mulai'   => 'required|regex_match[/^\d{2}:\d{2}$/]',
-            'waktu_selesai' => 'required|regex_match[/^\d{2}:\d{2}$/]',
+            // Kosong bila "Sampai dengan selesai" dicentang
+            'waktu_selesai' => $this->sdSelesai() ? 'permit_empty' : 'required|regex_match[/^\d{2}:\d{2}$/]',
             'estimasi'      => 'required|max_length[150]',
             'kegiatan'      => 'required',
             'impact'        => 'required',
@@ -279,7 +280,8 @@ class MDMaintenance extends BaseController
             'logo'          => MDMaintenanceModel::PERUSAHAAN[$perusahaan] ?? null,
             'tanggal'       => $this->request->getPost('tanggal'),
             'waktu_mulai'   => $this->request->getPost('waktu_mulai') . ':00',
-            'waktu_selesai' => $this->request->getPost('waktu_selesai') . ':00',
+            // NULL = "Sampai dengan selesai"
+            'waktu_selesai' => $this->sdSelesai() ? null : $this->request->getPost('waktu_selesai') . ':00',
             'estimasi'      => trim((string) $this->request->getPost('estimasi')),
             'kegiatan'      => $this->request->getPost('kegiatan'),
             'impact'        => $this->request->getPost('impact'),
@@ -292,7 +294,13 @@ class MDMaintenance extends BaseController
     // Waktu selesai tidak boleh lebih awal dari waktu awal
     private function invalidRange(array $fields): bool
     {
-        return $fields['waktu_selesai'] < $fields['waktu_mulai'];
+        return $fields['waktu_selesai'] !== null && $fields['waktu_selesai'] < $fields['waktu_mulai'];
+    }
+
+    // Centang "Sampai dengan selesai" pada Waktu Selesai Maintenance
+    private function sdSelesai(): bool
+    {
+        return $this->request->getPost('sd_selesai') === '1';
     }
 
     // Simpan data baru (POST MDMaintenance/save)

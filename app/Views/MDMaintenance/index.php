@@ -678,7 +678,7 @@
                                             <span class="cell-ic"><i class="ti ti-clock" style="color:#2f6bff"></i><?= esc(substr((string) $row['waktu_mulai'], 0, 5)); ?></span>
                                         </td>
                                         <td>
-                                            <span class="cell-ic"><i class="ti ti-clock" style="color:#ef4444"></i><?= esc(substr((string) $row['waktu_selesai'], 0, 5)); ?></span>
+                                            <span class="cell-ic"><i class="ti ti-clock" style="color:#ef4444"></i><?= $row['waktu_selesai'] ? esc(substr((string) $row['waktu_selesai'], 0, 5)) : 'Sampai dengan selesai'; ?></span>
                                         </td>
                                         <td>
                                             <span class="cell-ic"><i class="ti ti-hourglass" style="color:#d97706"></i><?= esc($row['estimasi']); ?></span>

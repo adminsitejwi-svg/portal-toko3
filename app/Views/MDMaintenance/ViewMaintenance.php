@@ -1136,7 +1136,7 @@
                         <tr>
                             <td>Closed Waktu</td>
                             <td class="rfo-colon">:</td>
-                            <td><?= esc($fmtWaktu($mt['waktu_selesai'])) ?></td>
+                            <td><?= esc(($mt['waktu_selesai'] ? $fmtWaktu($mt['waktu_selesai']) : 'Sampai dengan selesai')) ?></td>
                         </tr>
                         <tr>
                             <td>Estimasi</td>
