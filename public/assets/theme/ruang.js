@@ -216,6 +216,7 @@
         'report noc': ['ti-report-analytics', 'Daily & Maintenance'],
         'data teknis noc': ['ti-topology-star-3', 'Data Center & BTS'],
         'nms jwi group': ['ti-activity-heartbeat', 'Monitoring Jaringan'],
+        'netmon zte': ['ti-router', 'ONU & Redaman OLT'],
         'jadwal noc': ['ti-calendar-week', 'Shift & Piket'],
         'profile': ['ti-user-circle', 'Akun Saya'],
         'pengguna': ['ti-users', 'Kelola Pengguna'],
