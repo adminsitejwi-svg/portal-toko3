@@ -686,6 +686,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
         <div id="hierarkiKonten" class="hidden"></div>
 
         <div id="wadahTabel" class="hidden">
+            <select id="dmBaris" aria-label="Jumlah device per halaman" title="Jumlah device per halaman" class="mb-3 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-[#1d2630] text-gray-800 dark:text-gray-200"><option>20</option><option>50</option><option>100</option></select>
             <div class="table-scroll">
                 <table id="dmTable" class="ipam-table display nowrap" style="width:100%">
                     <thead>
@@ -747,6 +748,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
             <div class="sn-alat">
                 <div class="flex flex-wrap gap-2" id="snChip"></div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <select id="snBaris" aria-label="Jumlah baris per halaman" title="Jumlah baris per halaman" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-[#1d2630] text-gray-800 dark:text-gray-200"><option>20</option><option>50</option><option>100</option></select>
                     <select id="snJenis" aria-label="Jenis sensor" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-[#1d2630] text-gray-800 dark:text-gray-200">
                         <option value="">Semua sensor</option>
                         <option value="tanpa">Tanpa sesi PPPoE pelanggan</option>
@@ -1093,7 +1095,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
 
     // ====== TABEL SENSOR DEVICE: ping, uptime, CPU, memory & semua interface ======
     const SN_TANDA = { Down: '!!', Warning: 'W', Up: '✓', Paused: 'II', Unknown: '?' };
-    const SN_PER_HAL = 50;
+    const snPerHal = () => +$id('snBaris').value; // 20 / 50 / 100 sensor per halaman
     const SN_BUCKET = <?= intdiv(\App\Libraries\SensorDevice::DETIK, \App\Libraries\SensorDevice::BUCKET) ?>;
     const SN = { device: 0, list: null, gagal: false, status: '', hal: 1, urut: 'pos', turun: false, titik: {}, ambil: {}, tampil: [], ke: 0, sibuk: false };
     const SN_JEDA = <?= \App\Libraries\SensorDevice::BUCKET ?> * 1000; // grafik bergeser satu titik tiap 5 menit
@@ -1160,10 +1162,11 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
             if (aktif) b.insertAdjacentHTML('beforeend', `<i class="ti ti-chevron-${SN.turun ? 'up' : 'down'}"></i>`);
         });
 
-        const jmlHal = Math.max(1, Math.ceil(list.length / SN_PER_HAL));
+        const perHal = snPerHal();
+        const jmlHal = Math.max(1, Math.ceil(list.length / perHal));
         SN.hal = Math.min(SN.hal, jmlHal);
-        const awal = (SN.hal - 1) * SN_PER_HAL;
-        const tampil = list.slice(awal, awal + SN_PER_HAL);
+        const awal = (SN.hal - 1) * perHal;
+        const tampil = list.slice(awal, awal + perHal);
         const kosong = SN.gagal && !SN.list ? 'Data sensor gagal dimuat. Pilih device ini lagi atau muat ulang halaman.' :
             (!SN.list ? 'Memuat sensor...' : (!SN.list.length ? 'Belum ada data sensor. Klik Poll untuk membaca perangkat ini.' : 'Tidak ada sensor yang cocok.'));
         $id('snIsi').innerHTML = tampil.map(s => {
@@ -1240,6 +1243,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
         SN.hal = 1;
         gambarSensor();
     });
+    $id('snBaris').addEventListener('change', () => { SN.hal = 1; gambarSensor(); });
     $id('snSebelum').addEventListener('click', () => { SN.hal--; gambarSensor(); });
     $id('snLanjut').addEventListener('click', () => { SN.hal++; gambarSensor(); });
     document.querySelector('.sn-tabel thead').addEventListener('click', e => {
@@ -1351,7 +1355,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
             return SEDANG_EKSPOR || lintasSub() ? termasuk(judul, PILIH.id) : judul === PILIH.id;
         });
         window.DM_TABLE = $('#dmTable').DataTable({
-            pageLength: 25,
+            pageLength: +$id('dmBaris').value, // 20 / 50 / 100 device per halaman
             lengthChange: false,
             order: [],
             columnDefs: [{ targets: 10, orderable: false, searchable: false }],
@@ -1365,6 +1369,8 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
                 paginate: { previous: 'Sebelumnya', next: 'Selanjutnya' }
             }
         });
+
+        $id('dmBaris').addEventListener('change', e => window.DM_TABLE.page.len(+e.target.value).draw());
 
         // export: semua device di bawah judul terpilih, termasuk di sub judulnya (ikut pencarian)
         const tombol = (jenis, teks, ikon, extra) => Object.assign({

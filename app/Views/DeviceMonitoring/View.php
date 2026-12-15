@@ -667,7 +667,8 @@
 
             <!-- 4. RIWAYAT STATUS -->
             <div class="rfo-panel">
-                <div class="sr-section"><span class="sr-no">4</span> Riwayat Status <small class="rfo-subtitle">(50 perubahan terakhir)</small></div>
+                <div class="sr-section"><span class="sr-no">4</span> Riwayat Status <small class="rfo-subtitle">(perubahan terakhir)</small></div>
+                <select id="rwBaris" aria-label="Jumlah perubahan terakhir yang tampil" title="Jumlah perubahan terakhir yang tampil" class="mb-3 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-[#1d2630] text-gray-800 dark:text-gray-200"><option>20</option><option>50</option><option>100</option></select>
                 <div class="table-scroll">
                     <table class="rfo-table display nowrap dataTable" style="width:100%">
                         <thead>
@@ -677,13 +678,13 @@
                                 <th>Keterangan</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="rwIsi">
                             <?php if (! $riwayat) : ?>
                                 <tr><td colspan="3" class="text-center">Belum ada perubahan status.</td></tr>
                             <?php endif; ?>
-                            <?php foreach ($riwayat as $r) : ?>
+                            <?php foreach ($riwayat as $no => $r) : ?>
                                 <?php [$k, $i] = $badge[$r['status']] ?? $badge['Unknown']; ?>
-                                <tr>
+                                <tr<?= $no >= 20 ? ' hidden' : '' ?>>
                                     <td><span class="cell-ic"><i class="ti ti-calendar" style="color:#2f6bff"></i><?= $fmt($r['created_at']) ?></span></td>
                                     <td><span class="rb <?= $k ?>"><i class="ti <?= $i ?>"></i><?= esc($r['status']) ?></span></td>
                                     <td class="whitespace-normal"><?= $isi($r['pesan']) ?></td>
@@ -697,6 +698,11 @@
     </div>
 
     <script>
+        // ---- Riwayat status: 20 / 50 / 100 terakhir ----
+        document.getElementById('rwBaris').addEventListener('change', e => {
+            document.querySelectorAll('#rwIsi tr').forEach((tr, i) => tr.hidden = i >= +e.target.value);
+        });
+
         // ---- Sidebar ----
         let collapsed = false;
 

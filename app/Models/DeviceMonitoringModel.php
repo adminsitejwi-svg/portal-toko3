@@ -265,7 +265,7 @@ class DeviceMonitoringModel extends BaseModel
     }
 
     /** Riwayat perubahan status satu device (terbaru dulu). */
-    public function riwayat(int $id, int $batas = 50): array
+    public function riwayat(int $id, int $batas = 100): array
     {
         return $this->db->table('d_device_monitoring_log')
             ->where('device_id', $id)

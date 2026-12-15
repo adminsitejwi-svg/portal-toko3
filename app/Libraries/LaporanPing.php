@@ -18,7 +18,7 @@ class LaporanPing
     /** Riwayat status yang dikirim (terbaru); selebihnya hanya dihitung. */
     private const MAKS_STATUS = 100;
 
-    /** $interface (baris d_device_interface) hanya acuan di kepala laporan; data ping milik device. */
+    /** $interface (baris d_device_interface) hanya acuan di kepala laporan & judul grafik; data ping milik device. */
     public static function buat(array $device, string $dari, string $sampai, int $detik, ?array $interface = null): array
     {
         $interval = max(1, (int) $device['polling_interval']);
@@ -138,6 +138,8 @@ class LaporanPing
         $jalur = DeviceJudulModel::siap() && $pt ? ((new DeviceJudulModel())->pohon($pt)[(int) ($device['judul_id'] ?? 0)]['jalur'] ?? null) : null;
         $induk = $jalur !== null ? explode(' › ', $jalur) : array_filter([(string) ($device['device_group'] ?? '')], 'strlen');
 
+        $namaIf = $interface ? $interface['if_name'] . ($interface['if_alias'] ? ' (' . $interface['if_alias'] . ')' : '') : null;
+
         return [
             'id'       => (int) $device['id'],
             'zona'     => (int) date('Z'), // jam ditampilkan dalam WIB, bukan zona waktu komputer pembaca
@@ -147,8 +149,8 @@ class LaporanPing
             'bucket'   => $bucket,
             'tipe'     => 'Ping (' . $interval . ' s Interval)',
             'jalur'    => implode(' > ', array_merge(array_filter([DeviceJudulModel::PT[$pt] ?? null]), $induk, [$device['hostname']])),
-            'judul'    => implode(' / ', array_merge(array_slice($induk, -1), [$device['hostname']])),
-            'interface' => $interface ? $interface['if_name'] . ($interface['if_alias'] ? ' (' . $interface['if_alias'] . ')' : '') : null,
+            'judul'    => $namaIf ?? $device['hostname'], // judul grafik = interface acuan
+            'interface' => $namaIf,
             'up'       => [$persen($lama['Up'], $lama['Down']), $lama['Up']],
             'down'     => [$persen($lama['Down'], $lama['Up']), $lama['Down']],
             'good'     => [$persen($baik, $gagal), $baik],

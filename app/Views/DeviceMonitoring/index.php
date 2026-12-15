@@ -895,11 +895,8 @@
             }, extra || {});
 
             const table = $('#dmTable').DataTable({
-                pageLength: 10,
-                lengthMenu: [
-                    [10, 15, 25, 50, -1],
-                    [10, 15, 25, 50, "Semua"]
-                ],
+                pageLength: 20,
+                lengthMenu: [20, 50, 100], // paling banyak 100 baris per halaman
                 order: [],
                 columnDefs: [{
                     targets: [0, 1],

@@ -799,7 +799,7 @@
                                 </div>
                                 <label>
                                     <span class="nms-label">Interface (acuan)</span>
-                                    <select id="hIface" class="nms-input nms-select-lebar" title="Interface acuan, ditulis di kepala laporan. Data ping milik device, sama untuk semua interface">
+                                    <select id="hIface" class="nms-input nms-select-lebar" title="Interface acuan, ditulis di kepala laporan &amp; judul grafik. Data ping milik device, sama untuk semua interface">
                                         <?php if (! $live['ifaces']) : ?>
                                             <option value="0">Belum ada interface</option>
                                         <?php endif; ?>

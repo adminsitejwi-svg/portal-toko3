@@ -410,8 +410,15 @@ $aktif = isset($tab[$aktif]) ? $aktif : 'overview';
         cursor: default;
     }
 
-    .sd-hal span:last-child {
+    .sd-hal label {
         margin-left: auto;
+    }
+
+    .sd-hal select {
+        padding: 0 2px;
+        border: 1px solid var(--sd-garis);
+        color: var(--sd-teks);
+        background: var(--sd-bg);
     }
 
     .sd-kosong {
@@ -463,12 +470,12 @@ $aktif = isset($tab[$aktif]) ? $aktif : 'overview';
         const WARNA = { Up: ['#b4cc38', '#111', '✓'], Down: ['#d71920', '#fff', '!!'], Warning: ['#ffcb05', '#111', 'W'], Paused: ['#447fc1', '#fff', 'II'], Unknown: ['#808282', '#fff', '?'] };
         const JUDUL = { live: 'Live Graph, 5 minutes', '24h': '24 hours', '30d': '30 days', '365d': '365 days' };
         const RATA = { live: '', '24h': '5 m Average - ', '30d': '1 h Average - ', '365d': '24 h Average - ' };
-        const PER_HAL = 50;
+        const PILIHAN_BARIS = [20, 50, 100]; // baris tabel per halaman, terbaru dulu
         const SEGAR = 300000; // selain live diperbarui tiap 5 menit
 
         const $ = id => document.getElementById(id);
         const aman = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-        const S = { tab: <?= json_encode($aktif) ?>, kepala: null, data: {}, geser: 0, hal: 0, naik: false, jendela: null, sembunyi: new Set() };
+        const S = { tab: <?= json_encode($aktif) ?>, kepala: null, data: {}, geser: 0, hal: 0, per: PILIHAN_BARIS[0], naik: false, jendela: null, sembunyi: new Set() };
 
         // ====== FORMAT ANGKA & WAKTU ======
         const angka = (v, des = 0) => v.toLocaleString('id-ID', { minimumFractionDigits: des, maximumFractionDigits: des });
@@ -738,11 +745,11 @@ $aktif = isset($tab[$aktif]) ? $aktif : 'overview';
             const lebar = `<colgroup><col style="width:19%">${kolom.map(k => `<col style="width:${/Downtime|Coverage/.test(k[0]) ? 6 : 69 / (kolom.length - 2)}%">`).join('')}</colgroup>`;
             const kop = kolom.map(k => `<th>${k[0]}</th>`).join('');
 
-            const halAkhir = Math.ceil(n / PER_HAL) - 1;
+            const halAkhir = Math.ceil(n / S.per) - 1;
             S.hal = Math.min(S.hal, halAkhir);
             const urut = S.naik ? [...D.baris].reverse() : D.baris;
-            const awal = S.hal * PER_HAL;
-            const isi = urut.slice(awal, awal + PER_HAL);
+            const awal = S.hal * S.per;
+            const isi = urut.slice(awal, awal + S.per);
             const waktu = t => tanggal(t) + ' ' + jam(t, true) + (r === '24h' || r === '30d' ? ' – ' + jam(t + D.bucket * 1000, true) : '');
             const tombol = (ke, ikon, label, mati) => `<button type="button" data-hal="${ke}" aria-label="${label}" title="${label}" ${mati ? 'disabled' : ''}><i class="ti ti-${ikon}"></i></button>`;
 
@@ -753,7 +760,7 @@ $aktif = isset($tab[$aktif]) ? $aktif : 'overview';
                 </tbody></table>
                 <div class="sd-hal">${tombol(0, 'arrow-bar-to-left', 'Halaman pertama', !S.hal)}${tombol(S.hal - 1, 'arrow-left', 'Halaman sebelumnya', !S.hal)}
                     <span>${angka(awal + 1)} to ${angka(awal + isi.length)} of ${angka(n)}</span>
-                    ${tombol(S.hal + 1, 'arrow-right', 'Halaman berikutnya', S.hal >= halAkhir)}${tombol(halAkhir, 'arrow-bar-to-right', 'Halaman terakhir', S.hal >= halAkhir)}<span>Items: ${PER_HAL}</span></div>
+                    ${tombol(S.hal + 1, 'arrow-right', 'Halaman berikutnya', S.hal >= halAkhir)}${tombol(halAkhir, 'arrow-bar-to-right', 'Halaman terakhir', S.hal >= halAkhir)}<label>Items: <select data-per aria-label="Jumlah baris per halaman">${PILIHAN_BARIS.map(x => `<option ${x === S.per ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
                 <table class="sd-t">${lebar}<thead><tr><th aria-sort="${S.naik ? 'ascending' : 'descending'}"><button type="button" data-urut>Date Time <i class="ti ti-caret-${S.naik ? 'down' : 'up'}-filled"></i></button></th>${kop}</tr></thead><tbody>
                     ${isi.map(b => `<tr class="${b[2] >= 100 ? 'is-down' : ''}"><td>${waktu(b[0])}</td>${kolom.map(k => `<td>${k[2](k[1](b))}</td>`).join('')}</tr>`).join('')}
                 </tbody></table></div>`;
@@ -801,7 +808,7 @@ $aktif = isset($tab[$aktif]) ? $aktif : 'overview';
                         if (S.jendela && S.jendela[0] < L.dari) S.jendela = null;
                         gambarBesar();
                         $('sdWaktu').textContent = keterangan('live');
-                        if (Date.now() - tabelLive >= 5000) { gambarTabel(); tabelLive = Date.now(); } // tombol tabel tetap enak diklik
+                        if (Date.now() - tabelLive >= 5000 && !document.activeElement?.matches('[data-per]')) { gambarTabel(); tabelLive = Date.now(); } // tombol tabel tetap enak diklik
                     } else if (S.tab === 'overview') {
                         gambarMini('live');
                     }
@@ -875,6 +882,12 @@ $aktif = isset($tab[$aktif]) ? $aktif : 'overview';
             if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-buka]')) { e.preventDefault(); bukaTab(e.target.dataset.buka); }
         });
         $('sd').addEventListener('change', e => {
+            if ('per' in e.target.dataset) {
+                // baris teratas yang sedang dilihat tetap tampil
+                S.hal = Math.floor(S.hal * S.per / e.target.value);
+                S.per = +e.target.value;
+                return gambarTabel();
+            }
             const id = e.target.dataset.kanal;
             if (id === undefined) return;
             S.sembunyi[e.target.checked ? 'delete' : 'add'](+id);
