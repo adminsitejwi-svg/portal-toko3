@@ -297,6 +297,10 @@
         'datatopologi': 'ti-topology-star-3',
         'dashboardnetmon': 'ti-dashboard',
         'devicemonitoring': 'ti-device-desktop-analytics',
+        // Device Monitoring per PT (DeviceMonitoring/pt/{slug})
+        'juragan-wifi-indonesia': 'ti-building-skyscraper',
+        'genezis-mitra-technology': 'ti-building-skyscraper',
+        'norlec-telekomunikasi-indonesia': 'ti-building-skyscraper',
         'trafficmonitoring': 'ti-chart-area-line',
         'nms': 'ti-network',
         'alert': 'ti-bell-ringing',
@@ -483,7 +487,7 @@
 
             // menu yang dibuka di bagian bawah digulir halus agar isinya terlihat
             if (buka && scroller) {
-                var bawah = li.getBoundingClientRect().top + li.querySelector('.pc-link').offsetHeight + tinggi + 16;
+                var bawah = li.getBoundingClientRect().top + li.querySelector('a').offsetHeight + tinggi + 16;
                 var batas = scroller.getBoundingClientRect().bottom;
                 if (bawah > batas) scroller.scrollBy({ top: bawah - batas, behavior: 'smooth' });
             }

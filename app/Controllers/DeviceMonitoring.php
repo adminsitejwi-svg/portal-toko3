@@ -2,7 +2,10 @@
 
 namespace App\Controllers;
 
+use App\Libraries\SensorDetail;
+use App\Libraries\SensorDevice;
 use App\Libraries\SnmpKlien;
+use App\Models\DeviceJudulModel;
 use App\Models\DeviceMonitoringModel;
 
 // Halaman Device Monitoring (menu NMS JWI Group > Device Monitoring). Tampilan & alur sama dengan
@@ -34,27 +37,58 @@ class DeviceMonitoring extends BaseController
             ->with('error', 'Tabel Device Monitoring belum ada. Jalankan database/d_device_monitoring.sql terlebih dahulu.');
     }
 
-    // Halaman utama (view DeviceMonitoring/index.php)
+    // Halaman utama: semua device dari semua PT (view DeviceMonitoring/index.php)
     public function index()
     {
-        if (! $this->tabelSiap()) {
-            return view('DeviceMonitoring/index', ['device' => [], 'tabelSiap' => false]);
+        return $this->tampilDaftar(null);
+    }
+
+    // Halaman per PT (GET DeviceMonitoring/pt/{slug}): view yang sama + pohon judul & sub judul
+    public function pt($slug)
+    {
+        if (! isset(DeviceJudulModel::PT[$slug])) {
+            return redirect()->to(site_url('DeviceMonitoring'))->with('error', 'Halaman PT tidak ditemukan.');
         }
 
+        return $this->tampilDaftar($slug);
+    }
+
+    private function tampilDaftar(?string $slug)
+    {
+        $tabelSiap = $this->tabelSiap();
+        $judulSiap = $tabelSiap && DeviceJudulModel::siap();
+        $semua     = $tabelSiap ? $this->model->orderBy('hostname', 'ASC')->findAll() : [];
+        $pohon     = $judulSiap ? (new DeviceJudulModel())->semuaPohon() : [];
+
+        // teks penempatan tiap device: "PT ... › Judul › Sub Judul"
+        foreach ($semua as &$d) {
+            $pt            = $d['pt'] ?? null;
+            $d['nama_pt']  = DeviceJudulModel::PT[$pt] ?? null;
+            $d['jalur']    = $pohon[$pt][(int) ($d['judul_id'] ?? 0)]['jalur'] ?? null;
+            $d['judul_id'] = $d['jalur'] !== null ? (int) $d['judul_id'] : null;
+        }
+        unset($d);
+
         return view('DeviceMonitoring/index', [
-            'device'    => $this->model->orderBy('hostname', 'ASC')->findAll(),
-            'tabelSiap' => true,
+            'device'      => $slug === null ? $semua : array_values(array_filter($semua, static fn ($d) => ($d['pt'] ?? null) === $slug)),
+            'semuaDevice' => $slug === null ? [] : $semua, // untuk pop-up Pilih Device
+            'tabelSiap'   => $tabelSiap,
+            'judulSiap'   => $judulSiap,
+            'pt'          => $slug,
+            'namaPt'      => $slug === null ? null : DeviceJudulModel::PT[$slug],
+            'pohon'       => $slug === null ? [] : ($pohon[$slug] ?? []),
         ]);
     }
 
-    // Form tambah (view DeviceMonitoring/Form.php, dipakai juga untuk edit)
+    // Form tambah (view DeviceMonitoring/Form.php, dipakai juga untuk edit).
+    // Dari halaman PT: ?pt={slug}&judul={id} mengisi penempatannya & kembali ke halaman PT setelah disimpan.
     public function create()
     {
         if (! $this->tabelSiap()) {
             return $this->tabelBelumAda();
         }
 
-        return view('DeviceMonitoring/Form', ['dv' => null, 'saran' => $this->saran()]);
+        return view('DeviceMonitoring/Form', ['dv' => null, 'saran' => $this->saran()] + $this->dataPenempatan());
     }
 
     public function edit($id)
@@ -64,7 +98,173 @@ class DeviceMonitoring extends BaseController
             return redirect()->to(site_url('DeviceMonitoring'))->with('error', 'Data device tidak ditemukan.');
         }
 
-        return view('DeviceMonitoring/Form', ['dv' => $dv, 'saran' => $this->saran()]);
+        return view('DeviceMonitoring/Form', ['dv' => $dv, 'saran' => $this->saran()] + $this->dataPenempatan());
+    }
+
+    // ================= JUDUL & SUB JUDUL PER PT =================
+
+    // Pilihan PT & judul untuk form device
+    private function dataPenempatan(): array
+    {
+        $siap = DeviceJudulModel::siap();
+
+        return [
+            'judulSiap' => $siap,
+            'pohon'     => $siap ? (new DeviceJudulModel())->semuaPohon() : [],
+            'dariPt'    => $this->dariPt(),
+            'dariJudul' => (int) $this->request->getGet('judul'),
+        ];
+    }
+
+    // Slug PT asal (dari_pt di form / ?pt= di URL); null = dari halaman Semua Device
+    private function dariPt(): ?string
+    {
+        $slug = $this->request->getPost('dari_pt') ?? $this->request->getGet('pt');
+
+        return is_string($slug) && isset(DeviceJudulModel::PT[$slug]) ? $slug : null;
+    }
+
+    private function urlPt(string $slug, ?int $judulId = null): string
+    {
+        return site_url('DeviceMonitoring/pt/' . $slug) . ($judulId ? '?judul=' . $judulId : '');
+    }
+
+    // Tujuan setelah simpan / hapus device: halaman PT bila dibuka dari sana, selain itu Semua Device
+    private function urlDaftar(?int $judulId = null): string
+    {
+        $slug = $this->dariPt();
+
+        return $slug === null ? site_url('DeviceMonitoring') : $this->urlPt($slug, $judulId);
+    }
+
+    // Aksi judul tidak bisa diproses: PT tidak dikenal / SQL belum dijalankan
+    private function tolakJudul(string $slug)
+    {
+        if (! isset(DeviceJudulModel::PT[$slug])) {
+            return redirect()->to(site_url('DeviceMonitoring'))->with('error', 'Halaman PT tidak ditemukan.');
+        }
+        if (! $this->tabelSiap() || ! DeviceJudulModel::siap()) {
+            return redirect()->to($this->urlPt($slug))->with('error', 'Jalankan database/d_device_judul.sql terlebih dahulu.');
+        }
+
+        return null;
+    }
+
+    // Validasi nama & induk judul; $id = baris yang sedang diubah
+    private function validasiJudul(array $pohon, string $nama, int $induk, ?int $id = null): ?string
+    {
+        if ($nama === '') {
+            return 'Nama judul wajib diisi.';
+        }
+        if (mb_strlen($nama) > 150) {
+            return 'Nama judul maksimal 150 karakter.';
+        }
+        if ($induk && ! isset($pohon[$induk])) {
+            return 'Induk judul tidak ditemukan.';
+        }
+        if ($id && $induk && ($induk === $id || in_array($id, $pohon[$induk]['leluhur'], true))) {
+            return 'Judul tidak bisa dipindah ke dirinya sendiri atau ke sub judul di bawahnya.';
+        }
+        foreach ($pohon as $j) {
+            if ($j['id'] !== $id && (int) $j['parent_id'] === $induk && mb_strtolower($j['nama']) === mb_strtolower($nama)) {
+                return '"' . esc($nama) . '" sudah ada di tempat yang sama.';
+            }
+        }
+
+        return null;
+    }
+
+    private function namaJudul(): string
+    {
+        return trim(preg_replace('/\s+/', ' ', (string) $this->request->getPost('nama')));
+    }
+
+    // Tambah Judul (parent_id kosong) atau Sub Judul di bawah judul / sub judul mana pun
+    public function saveJudul($slug)
+    {
+        if ($tolak = $this->tolakJudul($slug)) {
+            return $tolak;
+        }
+        $m     = new DeviceJudulModel();
+        $nama  = $this->namaJudul();
+        $induk = (int) $this->request->getPost('parent_id');
+
+        if ($error = $this->validasiJudul($m->pohon($slug), $nama, $induk)) {
+            return redirect()->to($this->urlPt($slug, $induk))->with('error', $error);
+        }
+        $id = $m->insert(['pt' => $slug, 'parent_id' => $induk ?: null, 'nama' => $nama]);
+
+        return redirect()->to($this->urlPt($slug, (int) $id))
+            ->with('success', ($induk ? 'Sub judul ' : 'Judul ') . esc($nama) . ' berhasil ditambahkan.');
+    }
+
+    // Ubah nama dan / atau pindahkan ke induk lain (sub judul & device di bawahnya ikut)
+    public function updateJudul($slug)
+    {
+        if ($tolak = $this->tolakJudul($slug)) {
+            return $tolak;
+        }
+        $m     = new DeviceJudulModel();
+        $pohon = $m->pohon($slug);
+        $id    = (int) $this->request->getPost('id');
+        $nama  = $this->namaJudul();
+        $induk = (int) $this->request->getPost('parent_id');
+
+        if (! isset($pohon[$id])) {
+            return redirect()->to($this->urlPt($slug))->with('error', 'Judul tidak ditemukan.');
+        }
+        if ($error = $this->validasiJudul($pohon, $nama, $induk, $id)) {
+            return redirect()->to($this->urlPt($slug, $id))->with('error', $error);
+        }
+        $m->update($id, ['parent_id' => $induk ?: null, 'nama' => $nama]);
+
+        return redirect()->to($this->urlPt($slug, $id))->with('success', 'Judul ' . esc($nama) . ' berhasil diperbarui.');
+    }
+
+    // Hapus judul / sub judul yang sudah kosong
+    public function deleteJudul($slug)
+    {
+        if ($tolak = $this->tolakJudul($slug)) {
+            return $tolak;
+        }
+        $m     = new DeviceJudulModel();
+        $pohon = $m->pohon($slug);
+        $id    = (int) $this->request->getPost('id');
+        $j     = $pohon[$id] ?? null;
+
+        if (! $j) {
+            return redirect()->to($this->urlPt($slug))->with('error', 'Judul tidak ditemukan.');
+        }
+        if ($j['punyaAnak']) {
+            return redirect()->to($this->urlPt($slug, $id))->with('error', esc($j['nama']) . ' masih punya sub judul. Hapus atau pindahkan sub judulnya dulu.');
+        }
+        if ($n = $this->model->where('judul_id', $id)->countAllResults()) {
+            return redirect()->to($this->urlPt($slug, $id))->with('error', esc($j['nama']) . ' masih berisi ' . $n . ' device. Pindahkan device-nya dulu.');
+        }
+        $m->delete($id);
+
+        return redirect()->to($this->urlPt($slug, $j['parent_id']))->with('success', esc($j['nama']) . ' berhasil dihapus.');
+    }
+
+    // Masukkan device yang sudah terdaftar ke PT ini + judul / sub judul tujuan (pop-up Pilih Device)
+    public function tempatkanDevice($slug)
+    {
+        if ($tolak = $this->tolakJudul($slug)) {
+            return $tolak;
+        }
+        $judul = (int) $this->request->getPost('judul_id');
+        $ids   = array_values(array_unique(array_filter(array_map('intval', (array) $this->request->getPost('device')))));
+
+        if ($judul && ! isset((new DeviceJudulModel())->pohon($slug)[$judul])) {
+            return redirect()->to($this->urlPt($slug))->with('error', 'Judul tujuan tidak ditemukan.');
+        }
+        $ids = $ids ? ($this->model->select('id')->whereIn('id', $ids)->findColumn('id') ?? []) : [];
+        if (! $ids) {
+            return redirect()->to($this->urlPt($slug, $judul))->with('error', 'Pilih minimal satu device.');
+        }
+        $this->model->update($ids, ['pt' => $slug, 'judul_id' => $judul ?: null]);
+
+        return redirect()->to($this->urlPt($slug, $judul))->with('success', count($ids) . ' device berhasil dimasukkan.');
     }
 
     // Saran isian (datalist) dari data yang sudah ada
@@ -92,6 +292,76 @@ class DeviceMonitoring extends BaseController
             'dv'      => $dv,
             'riwayat' => $this->model->riwayat((int) $id),
             'isOlt'   => NetmonZte::isOlt($dv),
+            'namaPt'  => DeviceJudulModel::PT[$dv['pt'] ?? ''] ?? null,
+            'jalur'   => ! empty($dv['pt']) && ! empty($dv['judul_id']) ? ((new DeviceJudulModel())->pohon($dv['pt'])[(int) $dv['judul_id']]['jalur'] ?? null) : null,
+            'dariPt'  => $this->dariPt(),
+        ]);
+    }
+
+    // ================= SENSOR (halaman PT, device yang dipilih) =================
+
+    // Semua sensor satu device: Ping, uptime, CPU, memory & interface (GET DeviceMonitoring/sensor/{id})
+    public function sensor($id)
+    {
+        $d = $this->tabelSiap() ? $this->model->find((int) $id) : null;
+        if (! $d) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'pesan' => 'Device tidak ditemukan.']);
+        }
+        session_write_close();
+
+        // baris ringkas (tanpa nama kolom) karena satu device bisa punya ribuan interface
+        return $this->response->setJSON(['ok' => true, 'sensor' => array_map('array_values', SensorDevice::daftar($d))]);
+    }
+
+    // Grafik 24 jam untuk baris yang sedang tampil (GET DeviceMonitoring/sensor-grafik/{id}?if=1,2,3&sistem=1)
+    public function sensorGrafik($id)
+    {
+        if (! $this->tabelSiap()) {
+            return $this->response->setStatusCode(503)->setJSON(['ok' => false]);
+        }
+        session_write_close();
+        $if = array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $this->request->getGet('if'))))));
+
+        return $this->response->setJSON(['ok' => true, 'titik' => (object) SensorDevice::grafik((int) $id, $if, $this->request->getGet('sistem') === '1')]);
+    }
+
+    // Halaman satu sensor: Overview, Live Data, 24 hours, 30 days, 365 days (view DeviceMonitoring/Sensor.php)
+    // GET DeviceMonitoring/sensor/{device}/{ping|uptime|cpu|memory|id interface}?tab=
+    public function sensorDetail($id, $sensor)
+    {
+        $d = $this->tabelSiap() ? $this->model->find((int) $id) : null;
+        $s = $d ? SensorDetail::buka($d, (string) $sensor) : null;
+        if (! $s) {
+            return redirect()->to(site_url($d ? 'DeviceMonitoring/view/' . $d['id'] : 'DeviceMonitoring'))->with('error', 'Sensor tidak ditemukan.');
+        }
+        $pt = $d['pt'] ?? '';
+
+        return view('DeviceMonitoring/Sensor', [
+            'd'       => $d,
+            'sensor'  => (string) $sensor,
+            'nama'    => $s->nama(),
+            'kanal'   => $s->kanal(),
+            'isPort'  => ctype_digit((string) $sensor),
+            'kembali' => site_url(isset(DeviceJudulModel::PT[$pt]) ? 'DeviceMonitoring/pt/' . $pt . '?device=' . $d['id'] : 'DeviceMonitoring/view/' . $d['id']),
+        ]);
+    }
+
+    // Isi halaman sensor: bagian atas + data satu rentang (GET .../data?kepala=1&rentang=live|24h|30d|365d&sejak=ms); live dipanggil tiap detik, sejak = hanya titik baru
+    public function sensorData($id, $sensor)
+    {
+        $d = $this->tabelSiap() ? $this->model->find((int) $id) : null;
+        $s = $d ? SensorDetail::buka($d, (string) $sensor) : null;
+        if (! $s) {
+            return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'pesan' => 'Sensor tidak ditemukan.']);
+        }
+        session_write_close();
+        $rentang = (string) $this->request->getGet('rentang');
+
+        return $this->response->setJSON([
+            'ok'     => true,
+            'kini'   => time() * 1000,
+            'kepala' => $this->request->getGet('kepala') === '1' ? $s->kepala() : null,
+            'data'   => isset(SensorDetail::RENTANG[$rentang]) ? $s->data($rentang, max(0, (int) $this->request->getGet('sejak'))) : null,
         ]);
     }
 
@@ -285,7 +555,19 @@ class DeviceMonitoring extends BaseController
             'polling_interval'   => $satu('polling_interval'),
             'snmp_enabled'       => $this->request->getPost('snmp_enabled') ? 1 : 0,
             'monitoring_enabled' => $this->request->getPost('monitoring_enabled') ? 1 : 0,
-        ];
+        ] + $this->penempatanForm();
+    }
+
+    // PT & judul dari form device; kosong bila SQL d_device_judul.sql belum dijalankan (kolomnya belum ada)
+    private function penempatanForm(): array
+    {
+        if (! DeviceJudulModel::siap()) {
+            return [];
+        }
+        $pt    = (string) $this->request->getPost('pt');
+        $judul = (int) $this->request->getPost('judul_id');
+
+        return ['pt' => $pt === '' ? null : $pt, 'judul_id' => $pt === '' || ! $judul ? null : $judul];
     }
 
     // Validasi isian; $community = isian baru (string kosong = tidak diubah); $adaLama = sudah punya community tersimpan
@@ -322,6 +604,14 @@ class DeviceMonitoring extends BaseController
             $errors[] = 'SNMP Community (v2c) wajib diisi bila SNMP aktif.';
         }
 
+        if (($f['pt'] ?? null) !== null) {
+            if (! isset(DeviceJudulModel::PT[$f['pt']])) {
+                $errors[] = 'PT tidak valid.';
+            } elseif ($f['judul_id'] !== null && ! isset((new DeviceJudulModel())->pohon($f['pt'])[$f['judul_id']])) {
+                $errors[] = 'Judul / Sub Judul tidak ada di PT yang dipilih.';
+            }
+        }
+
         // Tidak boleh ada hostname / IP yang sama
         foreach (['hostname' => 'Hostname', 'ip_address' => 'IP Address'] as $k => $label) {
             if ($f[$k] === '') {
@@ -353,6 +643,12 @@ class DeviceMonitoring extends BaseController
             : ' Namun SNMP belum membalas: ' . esc((string) $baru['last_error']);
     }
 
+    // Dibuka dari halaman PT & device masih di PT itu: kembali ke judulnya; bila dipindah ke PT lain, ke halaman PT asal
+    private function urlSetelahSimpan(array $f): string
+    {
+        return $this->urlDaftar(($f['pt'] ?? null) === $this->dariPt() ? ($f['judul_id'] ?? null) : null);
+    }
+
     // Simpan data baru (POST DeviceMonitoring/save)
     public function save()
     {
@@ -362,7 +658,12 @@ class DeviceMonitoring extends BaseController
         $f         = $this->collectFields();
         $community = $this->communityForm();
 
-        if ($error = $this->validasi($f, $community, false)) {
+        $error = $this->validasi($f, $community, false);
+        // device baru dari halaman PT selalu masuk ke sebuah judul / sub judul
+        if (! $error && $this->dariPt() && DeviceJudulModel::siap() && empty($f['judul_id'])) {
+            $error = 'Pilih judul / sub judul untuk device ini.';
+        }
+        if ($error) {
             return redirect()->back()->withInput()->with('error', $error);
         }
 
@@ -385,7 +686,7 @@ class DeviceMonitoring extends BaseController
             return redirect()->back()->withInput()->with('error', 'Device gagal disimpan, silakan coba lagi.');
         }
 
-        return redirect()->to(site_url('DeviceMonitoring'))
+        return redirect()->to($this->urlSetelahSimpan($f))
             ->with('success', 'Device ' . esc($f['hostname']) . ' berhasil ditambahkan.' . esc($catatan) . $this->hubungkan((int) $id));
     }
 
@@ -429,7 +730,7 @@ class DeviceMonitoring extends BaseController
             return redirect()->back()->withInput()->with('error', 'Device gagal diperbarui.');
         }
 
-        return redirect()->to(site_url('DeviceMonitoring'))
+        return redirect()->to($this->urlSetelahSimpan($f))
             ->with('success', 'Device ' . esc($f['hostname']) . ' berhasil diperbarui.' . esc($catatan) . $this->hubungkan($id));
     }
 
@@ -449,8 +750,11 @@ class DeviceMonitoring extends BaseController
             if (\App\Models\DeviceNmsModel::siap()) {
                 (new \App\Models\DeviceNmsModel())->hapusDevice((int) $id); // riwayat ping, CPU & RAM (NMS)
             }
+            if (\App\Models\DeviceRekapModel::siap()) {
+                (new \App\Models\DeviceRekapModel())->hapusDevice((int) $id); // rekap per jam & per hari
+            }
         }
 
-        return redirect()->to(site_url('DeviceMonitoring'))->with('success', 'Device berhasil dihapus.');
+        return redirect()->to($this->urlDaftar((int) $this->request->getGet('judul')))->with('success', 'Device berhasil dihapus.');
     }
 }

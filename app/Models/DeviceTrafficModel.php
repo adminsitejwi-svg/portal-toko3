@@ -201,7 +201,7 @@ class DeviceTrafficModel extends \CodeIgniter\Model
                         $maks = $speed ? $speed * 1e6 * 1.5 : null; // lonjakan tidak wajar (> 150% speed) diabaikan
                         if ($maks === null || ($rx <= $maks && $tx <= $maks)) {
                             $baris += ['rx_bps' => $rx, 'tx_bps' => $tx, 'traffic_at' => $sekarang];
-                            $sampel[$idx] = [$rx, $tx];
+                            $sampel[$idx] = [$rx, $tx, (int) (self::statusTampil($baris) === 'Down')];
                         }
                     }
                 }
@@ -221,8 +221,10 @@ class DeviceTrafficModel extends \CodeIgniter\Model
 
         if ($sampel) {
             $batch = [];
-            foreach ($sampel as $idx => [$rx, $tx]) {
-                $batch[] = ['device_id' => $deviceId, 'interface_id' => (int) $lama[$idx]['id'], 'rx_bps' => $rx, 'tx_bps' => $tx, 'checked_at' => $sekarang];
+            $catatDown = DeviceRekapModel::siap(); // kolom down dari database/d_device_sensor_rekap.sql
+            foreach ($sampel as $idx => [$rx, $tx, $down]) {
+                $batch[] = ['device_id' => $deviceId, 'interface_id' => (int) $lama[$idx]['id'], 'rx_bps' => $rx, 'tx_bps' => $tx, 'checked_at' => $sekarang]
+                    + ($catatDown ? ['down' => $down] : []);
             }
             $this->db->table(self::TABEL_TRAFFIC)->insertBatch($batch);
         }
@@ -303,7 +305,7 @@ class DeviceTrafficModel extends \CodeIgniter\Model
     /**
      * Data grafik satu interface: rata-rata per bucket (maks. +-360 titik) + ringkasan rentang.
      *
-     * @return array{label: list<string>, rx: list<int>, tx: list<int>, ringkas: array}
+     * @return array{label: list<string>, rx: list, tx: list, down: list, ringkas: array} slot tanpa data = null
      */
     public function grafik(int $interfaceId, string $rentang): array
     {
@@ -314,15 +316,6 @@ class DeviceTrafficModel extends \CodeIgniter\Model
         $bucket = max(60, (int) ceil($detik / 360));
         $dari   = date('Y-m-d H:i:s', time() - $detik);
 
-        $baris = $this->db->query(
-            'SELECT FLOOR(UNIX_TIMESTAMP(checked_at) / ?) AS b, MIN(checked_at) AS waktu,
-                    ROUND(AVG(rx_bps)) AS rx, ROUND(AVG(tx_bps)) AS tx
-             FROM ' . self::TABEL_TRAFFIC . '
-             WHERE interface_id = ? AND checked_at >= ?
-             GROUP BY b ORDER BY b',
-            [$bucket, $interfaceId, $dari]
-        )->getResultArray();
-
         $ringkas = $this->db->query(
             'SELECT COUNT(*) AS n, ROUND(AVG(rx_bps)) AS rx_avg, MAX(rx_bps) AS rx_max,
                     ROUND(AVG(tx_bps)) AS tx_avg, MAX(tx_bps) AS tx_max
@@ -332,10 +325,7 @@ class DeviceTrafficModel extends \CodeIgniter\Model
 
         $format = $detik > 86400 ? 'd/m H:i' : 'H:i';
 
-        return [
-            'label'   => array_map(static fn ($r) => date($format, strtotime($r['waktu'])), $baris),
-            'rx'      => array_map(static fn ($r) => (int) $r['rx'], $baris),
-            'tx'      => array_map(static fn ($r) => (int) $r['tx'], $baris),
+        return \App\Libraries\GrafikDeret::traffic($interfaceId, $dari, date('Y-m-d H:i:s', time() + 60), $bucket, $format) + [
             'ringkas' => [
                 'sampel' => (int) ($ringkas['n'] ?? 0),
                 'rx_avg' => self::formatBps($ringkas['rx_avg'] ?? null),

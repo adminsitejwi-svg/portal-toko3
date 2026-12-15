@@ -21,6 +21,8 @@ class DeviceMonitoringModel extends BaseModel
         'device_group',
         'lokasi',
         'deskripsi',
+        'pt',       // slug PT (DeviceJudulModel::PT), NULL = belum ditentukan
+        'judul_id', // judul / sub judul di halaman PT (md_device_judul)
         'snmp_version',
         'snmp_port',
         'snmp_community',
@@ -210,6 +212,15 @@ class DeviceMonitoringModel extends BaseModel
             }
             $this->poll($d, 1.5);
             $n++;
+        }
+
+        // rekap per jam & per hari untuk halaman sensor (30 days & 365 days)
+        if (DeviceRekapModel::siap()) {
+            try {
+                (new DeviceRekapModel())->jalankan();
+            } catch (\Throwable $e) {
+                log_message('error', 'Rekap sensor: ' . $e->getMessage());
+            }
         }
 
         return $n;

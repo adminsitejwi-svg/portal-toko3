@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\HakAkses;
+use App\Libraries\LaporanPing;
 use App\Libraries\NmsDetik;
 use App\Libraries\SnmpKlien;
 use App\Models\DeviceMonitoringModel;
@@ -12,7 +14,7 @@ use App\Models\RFOModel;
 // Halaman NMS / Network Management System (menu NMS JWI Group > NMS Management), mengikuti netmon/nms.php:
 //   - Live Monitoring   : ringkasan device, latency/packet loss (ICMP), CPU/RAM (SNMP), traffic live
 //                         interface terpilih, daftar interface & semua device; diperbarui otomatis.
-//   - History Monitoring: grafik latency, packet loss, CPU, RAM & traffic interface per periode / tanggal custom.
+//   - History Monitoring: satu laporan Ping (downtime, ping, minimum, maximum, packet loss) + tabel per periode / tanggal custom.
 //   - Export PDF        : halaman cetak (Nms/export) -> Simpan sebagai PDF dari browser.
 // Data diambil dari polling Device Monitoring (halaman terbuka atau cron: php spark devicemonitoring:poll).
 class Nms extends BaseController
@@ -150,7 +152,7 @@ class Nms extends BaseController
             'device'    => $deviceId,
             'interface' => $interfaceId,
             'ifaces'    => $iface,
-            'live'      => $interfaceId ? $this->model->liveTraffic($interfaceId) : ['label' => [], 'rx' => [], 'tx' => []],
+            'live'      => $interfaceId ? $this->model->liveTraffic($interfaceId) : ['label' => [], 'rx' => [], 'tx' => [], 'down' => []],
             'jam'       => date('H:i:s'),
         ];
     }
@@ -173,6 +175,7 @@ class Nms extends BaseController
             'akhir'     => (string) $this->request->getGet('akhir'),
             'bisaPing'  => DeviceNmsModel::bisaPing(),
             'perusahaan' => RFOModel::PERUSAHAAN, // pilihan logo Export PDF
+            'bisaSensor' => HakAkses::instance()->bisa('DeviceMonitoring'), // tombol History interface membuka halaman sensor
         ]);
     }
 
@@ -191,7 +194,7 @@ class Nms extends BaseController
             + $this->dataLive((int) $this->request->getGet('device'), (int) $this->request->getGet('interface')));
     }
 
-    /** Device + interface + rentang dari query string (History & Export). */
+    /** Device + interface acuan + rentang dari query string (History & Export). */
     private function paramHistory(): ?array
     {
         $device = (new DeviceMonitoringModel())->find((int) $this->request->getGet('device'));
@@ -209,24 +212,7 @@ class Nms extends BaseController
         return compact('device', 'interface', 'dari', 'sampai', 'label', 'detik');
     }
 
-    private function grafikHistory(array $p): array
-    {
-        if (NmsDetik::perDetik((int) $p['detik'])) { // periode 5 / 10 Menit: data per detik
-            return [
-                'label_rentang' => $p['label'],
-                'device'        => NmsDetik::historyDevice((int) $p['device']['id'], (int) $p['detik']),
-                'traffic'       => $p['interface'] ? NmsDetik::historyTraffic((int) $p['interface']['id'], (int) $p['detik']) : null,
-            ];
-        }
-
-        return [
-            'label_rentang' => $p['label'],
-            'device'        => $this->model->history((int) $p['device']['id'], $p['dari'], $p['sampai'], $p['detik']),
-            'traffic'       => $p['interface'] ? $this->model->historyTraffic((int) $p['interface']['id'], $p['dari'], $p['sampai'], $p['detik']) : null,
-        ];
-    }
-
-    // Data grafik History (GET Nms/history?device=ID&interface=ID&periode=24h | mulai=Y-m-d&akhir=Y-m-d)
+    // Laporan Ping History (GET Nms/history?device=ID&interface=ID&periode=24h | mulai=Y-m-d&akhir=Y-m-d)
     public function history()
     {
         if (! $this->tabelSiap()) {
@@ -239,7 +225,15 @@ class Nms extends BaseController
             return $this->response->setStatusCode(404)->setJSON(['ok' => false, 'pesan' => 'Device tidak ditemukan.']);
         }
 
-        return $this->response->setJSON(['ok' => true] + $this->grafikHistory($p));
+        // periode 5 / 10 Menit: perangkat dibaca dulu (paling sering sekali per detik)
+        $pesan = NmsDetik::perDetik((int) $p['detik']) ? NmsDetik::ambil($p['device'], null, true, time() * 1000)['pesan'] : null;
+
+        return $this->response->setJSON([
+            'ok'            => true,
+            'label_rentang' => $p['label'],
+            'pesan'         => $pesan,
+            'laporan'       => LaporanPing::buat($p['device'], $p['dari'], $p['sampai'], $p['detik'], $p['interface']),
+        ]);
     }
 
     // Grafik 10 Menit per detik (GET Nms/detik?device=ID&interface=ID&sejak=ms), dipanggil tiap 1 detik selama grafik tampil
@@ -274,19 +268,9 @@ class Nms extends BaseController
         $perusahaan = $this->request->getGet('perusahaan');
         $perusahaan = is_string($perusahaan) && isset(RFOModel::PERUSAHAAN[$perusahaan]) ? $perusahaan : null;
 
-        $snapshot = null;
-        foreach ($this->daftarDevice() as $d) {
-            if ($d['id'] === (int) $p['device']['id']) {
-                $snapshot = $d;
-            }
-        }
-
         return view('Nms/export', [
             'device'    => $p['device'],
-            'snapshot'  => $snapshot,
-            'interface' => $p['interface'],
-            'label'     => $p['label'],
-            'grafik'    => $this->grafikHistory($p),
+            'laporan'   => LaporanPing::buat($p['device'], $p['dari'], $p['sampai'], $p['detik'], $p['interface']),
             'dibuat'    => date('d-m-Y H:i:s'),
             'oleh'      => (string) session('username'),
             'kop'       => $perusahaan === null ? null : [

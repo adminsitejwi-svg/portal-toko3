@@ -398,7 +398,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] text-white font-semibold">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -641,12 +648,12 @@
                             </div>
                             <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
                                 <div class="tm-mini">
-                                    <div class="tm-mini-label"><i class="ti ti-arrow-down" style="color:#7eb26d"></i> RX / Download</div>
+                                    <div class="tm-mini-label"><i class="ti ti-arrow-down" style="color:var(--gfx-rx)"></i> RX / Download</div>
                                     <div class="tm-mini-value" id="lRx">-</div>
                                     <div class="rb-sub">Rate sampel terakhir</div>
                                 </div>
                                 <div class="tm-mini">
-                                    <div class="tm-mini-label"><i class="ti ti-arrow-up" style="color:#eab839"></i> TX / Upload</div>
+                                    <div class="tm-mini-label"><i class="ti ti-arrow-up" style="color:var(--gfx-tx)"></i> TX / Upload</div>
                                     <div class="tm-mini-value" id="lTx">-</div>
                                     <div class="rb-sub">Rate sampel terakhir</div>
                                 </div>
@@ -791,8 +798,8 @@
                                     </label>
                                 </div>
                                 <label>
-                                    <span class="nms-label">Interface (grafik traffic)</span>
-                                    <select id="hIface" class="nms-input nms-select-lebar" title="Pilih interface: grafik traffic langsung diperbarui">
+                                    <span class="nms-label">Interface (acuan)</span>
+                                    <select id="hIface" class="nms-input nms-select-lebar" title="Interface acuan, ditulis di kepala laporan. Data ping milik device, sama untuk semua interface">
                                         <?php if (! $live['ifaces']) : ?>
                                             <option value="0">Belum ada interface</option>
                                         <?php endif; ?>
@@ -803,7 +810,7 @@
                                 </label>
                                 <button type="button" id="hExport" class="rfo-btn rfo-btn-gray border-0 cursor-pointer"><i class="ti ti-file-type-pdf"></i> Export PDF</button>
                             </div>
-                            <p class="rf-hint mt-3"><i class="ti ti-calendar"></i> <span id="hLabel">-</span>. Riwayat latency, packet loss, CPU &amp; RAM disimpan <?= $nm::RETENSI_HARI ?> hari, traffic interface <?= \App\Models\DeviceTrafficModel::RETENSI_HARI ?> hari.</p>
+                            <p class="rf-hint mt-3"><i class="ti ti-calendar"></i> <span id="hLabel">-</span>. Riwayat ping disimpan <?= $nm::RETENSI_HARI ?> hari.</p>
                             <p class="rf-hint nms-detik mt-2" id="detikInfo" hidden><i class="ti ti-activity"></i> <span></span></p>
                         </div>
 
@@ -833,49 +840,8 @@
                             </form>
                         </div>
 
-                        <!-- RINGKASAN HISTORY -->
-                        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-                            <div class="nms-kpi">
-                                <div class="nms-kpi-label"><i class="ti ti-heartbeat" style="color:#16a34a"></i> Availability (ping)</div>
-                                <div class="nms-kpi-value" id="hAvail">-</div>
-                                <div class="rb-sub" id="hSampel">-</div>
-                            </div>
-                            <div class="nms-kpi">
-                                <div class="nms-kpi-label"><i class="ti ti-clock-bolt" style="color:#0ea5e9"></i> Latency rata-rata / puncak</div>
-                                <div class="nms-kpi-value nms-kecil" id="hLat">-</div>
-                                <div class="rb-sub" id="hLoss">Packet loss rata-rata -</div>
-                            </div>
-                            <div class="nms-kpi">
-                                <div class="nms-kpi-label"><i class="ti ti-cpu" style="color:#16a34a"></i> CPU rata-rata / puncak</div>
-                                <div class="nms-kpi-value nms-kecil" id="hCpu">-</div>
-                            </div>
-                            <div class="nms-kpi">
-                                <div class="nms-kpi-label"><i class="ti ti-database" style="color:#8b5cf6"></i> RAM rata-rata / puncak</div>
-                                <div class="nms-kpi-value nms-kecil" id="hMem">-</div>
-                            </div>
-                        </div>
-
-                        <!-- GRAFIK HISTORY: 4 grafik pertama milik DEVICE (tidak bergantung interface), grafik traffic milik INTERFACE -->
-                        <?php $namaDev = ''; foreach ($live['devices'] as $d) { if ($d['id'] === $deviceId) { $namaDev = $d['hostname']; } } ?>
-                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5" id="hGrafik">
-                            <?php foreach (['cLat' => ['ti-clock-bolt', 'Ping Latency (ms)'], 'cLoss' => ['ti-wave-square', 'Packet Loss (%)'], 'cCpu' => ['ti-cpu', 'CPU Usage (%)'], 'cMem' => ['ti-database', 'Memory Usage (%)']] as $id => [$ikon, $judul]) : ?>
-                                <div class="rfo-panel">
-                                    <h3 class="nms-judul mb-4"><i class="ti <?= $ikon ?>"></i> <?= $judul ?> <span class="nms-skop" title="Data perangkat, sama untuk semua interface"><i class="ti ti-router"></i> Device · <?= esc($namaDev) ?></span></h3>
-                                    <div class="nms-chart-box is-kecil">
-                                        <canvas id="<?= $id ?>"></canvas>
-                                        <div id="<?= $id ?>Kosong" class="nms-chart-kosong" hidden><i class="ti ti-chart-line"></i> Belum ada data pada rentang ini.</div>
-                                    </div>
-                                </div>
-                            <?php endforeach; ?>
-                            <div class="rfo-panel xl:col-span-2">
-                                <h3 class="nms-judul mb-2"><i class="ti ti-chart-area-line"></i> Interface Traffic RX / TX <span class="nms-skop is-if"><i class="ti ti-plug-connected"></i> Per interface</span></h3>
-                                <p class="rb-sub mb-4"><span id="hIfNama"></span> <span id="hTrafRingkas"></span></p>
-                                <div class="nms-chart-box">
-                                    <canvas id="cTraf"></canvas>
-                                    <div id="cTrafKosong" class="nms-chart-kosong" hidden><i class="ti ti-chart-line"></i> Belum ada riwayat traffic interface ini pada rentang ini.</div>
-                                </div>
-                            </div>
-                        </div>
+                        <!-- LAPORAN PING: kepala laporan, satu grafik, tabel & riwayat status (sama dengan hasil Export PDF) -->
+                        <div class="rfo-panel" id="hGrafik"><?= view('Nms/_laporan_ping') ?></div>
                     <?php endif; ?>
                 <?php endif; ?>
             <?php endif; ?>
@@ -907,7 +873,7 @@
         .nms-seg button { height: 40px; padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--rf-muted); background: var(--rf-card); border: 0; cursor: pointer; }
         .nms-seg button + button { border-left: 1px solid var(--rf-border); }
         .nms-seg button.is-active { background: #2f6bff; color: #fff; }
-        .nms-detik[hidden] { display: none; }
+        .nms-detik[hidden], #hCustomWrap[hidden] { display: none; }
         .nms-detik.is-galat, .nms-detik.is-galat .ti { color: #ef4444; }
         .nms-dev-nama { font-size: 16px; font-weight: 700; color: var(--rf-text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .nms-dev-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 12px; color: var(--rf-muted); }
@@ -940,8 +906,6 @@
         .nms-pager button { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--rf-border); background: var(--rf-card); color: var(--rf-text); font-weight: 600; cursor: pointer; }
         .nms-pager button:disabled { opacity: .4; cursor: default; }
         #ifBody[hidden] { display: none !important; }
-        .nms-skop { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(47, 107, 255, .10); color: #2f6bff; }
-        .nms-skop.is-if { background: rgba(109, 93, 252, .12); color: #6d5dfc; }
         .nms-pdf { width: 100%; max-width: 460px; border-radius: 16px; background: var(--rf-card); border: 1px solid var(--rf-border); box-shadow: 0 24px 60px rgba(15, 23, 42, .35); overflow: hidden; }
         .nms-pdf-head, .nms-pdf-kaki { display: flex; align-items: center; justify-content: space-between; padding: 15px 20px; border-bottom: 1px solid var(--rf-border); }
         .nms-pdf-kaki { justify-content: flex-end; gap: 10px; border: 0; border-top: 1px solid var(--rf-border); }
@@ -949,22 +913,16 @@
         .nms-pdf-isi .nms-input { width: 100%; }
         .nms-pdf-x { border: 0; background: transparent; font-size: 24px; line-height: 1; color: var(--rf-muted); cursor: pointer; }
         .nms-pdf-ok { height: 42px; padding: 0 20px; font-size: 13px; }
-        /* Panel grafik gelap (public/d/tampilann grafik.jpg), sama di mode terang & gelap */
-        #hGrafik .rfo-panel, #panelLive .nms-chart-box { background: #181b1f !important; border: 1px solid #2c3036; border-radius: 6px; }
+        /* panel grafik gaya PRTG, warnanya dari nms-grafik.js (ikut tema) */
+        #panelLive .nms-chart-box { background: var(--gfx-panel) !important; border: 1px solid var(--gfx-garis); border-radius: 6px; }
         #panelLive .nms-chart-box { padding: 14px; }
-        #hGrafik .nms-judul { justify-content: center; color: #e3e5e8; font-size: 14px; font-weight: 600; }
-        #hGrafik .rb-sub { color: #a5abb5; text-align: center; }
-        #hGrafik .rb-sub b { color: #e3e5e8; }
-        #hGrafik .nms-skop { background: rgba(110, 208, 224, .14); color: #6ed0e0; }
-        #hGrafik .nms-skop.is-if { background: rgba(234, 184, 57, .15); color: #eab839; }
-        #hGrafik .nms-chart-kosong, #panelLive .nms-chart-kosong { color: #a5abb5; }
+        #panelLive .nms-chart-kosong { color: var(--gfx-redup); }
         #panelLive .nms-chart-box canvas { transition: opacity .2s ease; }
         #panelLive.is-muat .nms-chart-box canvas { opacity: .35; }
         #panelLive.is-muat .nms-chart-kosong { display: none; }
-        #panelLive.is-muat .nms-chart-box::after { content: "Memuat data..."; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #e3e5e8; }
-        #hGrafik .nms-chart-box { transition: opacity .2s ease; }
-        #hGrafik.is-muat .nms-chart-box { opacity: .35; }
-        #hGrafik.is-muat .nms-chart-box::after { content: "Memuat data..."; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #e3e5e8; }
+        #panelLive.is-muat .nms-chart-box::after { content: "Memuat data..."; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--gfx-teks); }
+        #hGrafik .lp { transition: opacity .2s ease; }
+        #hGrafik.is-muat .lp { opacity: .4; }
         /* Fullscreen: halaman konten saja (tanpa sidebar & header), cocok untuk layar NOC */
         #nmsPage:fullscreen { overflow-y: auto; background: #f4f7fa; padding: 24px; }
         .dark #nmsPage:fullscreen { background: #1d2630; }
@@ -984,6 +942,8 @@
             const URL_DATA = '<?= site_url('Nms/data') ?>';
             const URL_HISTORY = '<?= site_url('Nms/history') ?>';
             const URL_DETIK = '<?= site_url('Nms/detik') ?>';
+            const URL_SENSOR = '<?= site_url('DeviceMonitoring/sensor') ?>'; // history traffic per interface
+            const BISA_SENSOR = <?= json_encode(! empty($bisaSensor)) ?>;
             const URL_EXPORT = '<?= site_url('Nms/export') ?>';
             let S = <?= json_encode($live, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
 
@@ -1022,12 +982,10 @@
                 return g;
             }
 
-            function isiGrafik(g, idKosong, label, data) {
+            function isiGrafik(g, idKosong, label, data, down) {
                 if (!g) return;
                 NmsGrafik.modeDetik(g, false);
-                g.data.labels = label;
-                data.forEach((d, i) => g.data.datasets[i].data = d);
-                g.update('none');
+                NmsGrafik.isi(g, label, data, down);
                 $(idKosong).hidden = label.length > 0;
             }
 
@@ -1035,8 +993,8 @@
             const LEBAR_DETIK = { '5m': 300, '10m': 600 }; // rentang yang diisi per detik: lebar jendela (detik)
             const LABEL_DETIK = { '5m': '5 Menit', '10m': '10 Menit' };
 
-            function isiGrafikDetik(g, idKosong, label, data) {
-                if (g) $(idKosong).hidden = NmsDetik.isi(g, label, data);
+            function isiGrafikDetik(g, idKosong, label, data, down) {
+                if (g) $(idKosong).hidden = NmsDetik.isi(g, label, data, down);
             }
 
             // jendela = () => lebar grafik (detik)
@@ -1060,10 +1018,8 @@
                 $('detikInfo').lastElementChild.textContent = ya ? 'Mengambil data per detik...' : '';
             }
 
-            const fmtMs = v => fmt(v, 1, ' ms');
-            const fmtPersen = v => fmt(v, 0, '%');
-            const setRx = { label: 'RX / Download', borderColor: W.hijau };
-            const setTx = { label: 'TX / Upload', borderColor: W.kuning };
+            const setRx = { label: 'RX / Download', borderColor: W.rx };
+            const setTx = { label: 'TX / Upload', borderColor: W.tx };
 
             // ====== INFO DEVICE TERPILIH (kedua tab) ======
             function renderDevice() {
@@ -1124,7 +1080,7 @@
 
             if (TAB === 'live') {
                 // ====== LIVE MONITORING ======
-                const gLive = buatGrafik('cLive', [setRx, setTx], formatBps, { maks: 1000 });
+                const gLive = buatGrafik('cLive', [setRx, setTx], formatBps, { maks: 1000, satuan: 'bps', total: true });
                 let halIf = 1;
 
                 // rentang grafik Live: 1h = sesuai polling, 5m / 10m = per detik (pilihan diingat di browser)
@@ -1212,7 +1168,7 @@
                     $('lSpeed').textContent = 'Speed ' + (i ? i.speed : '-');
                     $('lWaktu').textContent = (i && i.waktu) || '-';
                     if (!LEBAR_DETIK[modeLive]) {
-                        isiGrafik(gLive, 'cLiveKosong', S.live.label, [S.live.rx, S.live.tx]);
+                        isiGrafik(gLive, 'cLiveKosong', S.live.label, [S.live.rx, S.live.tx], S.live.down);
                     } else if (detik.data()) {
                         terapkanDetik(detik.data());
                     } else {
@@ -1235,7 +1191,7 @@
                         '<tr class="' + (i.id === S.interface ? 'is-pilih' : '') + '">' +
                         '<td>' + (awal + no + 1) + '</td>' +
                         '<td class="ra-aksi"><button type="button" class="act act-view" data-live="' + i.id + '" title="Tampilkan di Live Traffic"><i class="ti ti-chart-line"></i> Live</button> ' +
-                        '<a class="act act-edit" href="' + URL_NMS + '?tab=history&device=' + S.device + '&interface=' + i.id + '&periode=24h" title="History 24 jam"><i class="ti ti-history"></i> History</a></td>' +
+                        (BISA_SENSOR ? '<a class="act act-edit" href="' + URL_SENSOR + '/' + S.device + '/' + i.id + '?tab=24h" title="History traffic 24 jam"><i class="ti ti-history"></i> History</a>' : '') + '</td>' +
                         '<td><div class="col-bold">' + esc(i.nama + i.beda) + '</div>' + (i.alias ? '<div class="rb-sub">' + esc(i.alias) + '</div>' : '') + '</td>' +
                         '<td>' + esc(i.speed) + '</td><td>' + esc(i.admin) + '</td><td>' + badge(i.status) + '</td>' +
                         '<td>' + esc(i.rx_teks) + '</td><td>' + esc(i.tx_teks) + '</td>' +
@@ -1375,12 +1331,6 @@
                 setInterval(() => { if (!document.hidden) muat(false); }, 15000);
             } else {
                 // ====== HISTORY MONITORING ======
-                const gLat = buatGrafik('cLat', [{ label: 'Latency (ms)', borderColor: W.biru }], fmtMs);
-                const gLoss = buatGrafik('cLoss', [{ label: 'Packet Loss (%)', borderColor: W.merah }], fmtPersen, { maks: 100 });
-                const gCpu = buatGrafik('cCpu', [{ label: 'CPU (%)', borderColor: W.hijau }], fmtPersen, { maks: 100 });
-                const gMem = buatGrafik('cMem', [{ label: 'RAM (%)', borderColor: W.ungu }], fmtPersen, { maks: 100 });
-                const gTraf = buatGrafik('cTraf', [setRx, setTx], formatBps, { maks: 1000 });
-
                 let mode = $('hMode').querySelector('.is-active').dataset.mode;
                 let periode = $('hPeriode').querySelector('.is-active')?.dataset.periode || '24h';
 
@@ -1423,76 +1373,54 @@
                     return p;
                 }
 
-                // periode 5 / 10 Menit: semua grafik & ringkasan diperbarui tiap detik
-                const detik = buatDetik(D => {
-                    const r = D.ringkas;
-                    $('hGrafik').classList.remove('is-muat');
-                    $('hLabel').textContent = 'Rentang: ' + (LABEL_DETIK[periode] || '10 Menit') + ' terakhir (per detik)';
-                    $('hAvail').textContent = fmt(r.uptime, 2, '%');
-                    $('hSampel').textContent = r.sampel + ' sampel';
-                    $('hLat').textContent = fmt(r.latency.rata, 2, ' ms') + ' / ' + fmt(r.latency.maks, 2, ' ms');
-                    $('hLoss').textContent = 'Packet loss rata-rata ' + fmt(r.loss.rata, 2, '%');
-                    $('hCpu').textContent = fmt(r.cpu.rata, 1, '%') + ' / ' + fmt(r.cpu.maks, 1, '%');
-                    $('hMem').textContent = fmt(r.mem.rata, 1, '%') + ' / ' + fmt(r.mem.maks, 1, '%');
-                    [[gLat, 'cLatKosong'], [gLoss, 'cLossKosong'], [gCpu, 'cCpuKosong'], [gMem, 'cMemKosong']]
-                        .forEach(([g, id], k) => isiGrafikDetik(g, id, D.label, [D.metrik[k]]));
-                    const opsi = $('hIface').selectedOptions[0];
-                    $('hIfNama').innerHTML = S.interface && opsi ? '<b>' + esc(opsi.textContent) + '</b> ·' : '';
-                    $('hTrafRingkas').textContent = S.interface ? 'RX rata-rata ' + formatBps(r.rx.rata) + ' (puncak ' + formatBps(r.rx.maks) + ') · TX rata-rata ' + formatBps(r.tx.rata) + ' (puncak ' + formatBps(r.tx.maks) + ')' : '';
-                    isiGrafikDetik(gTraf, 'cTrafKosong', D.label, D.traffic);
-                }, () => {
-                    $('hGrafik').classList.remove('is-muat');
-                    if (detik.data()) return;
-                    // belum ada data: grafik pilihan sebelumnya dikosongkan agar tidak dikira milik pilihan yang baru
-                    [[gLat, 'cLatKosong'], [gLoss, 'cLossKosong'], [gCpu, 'cCpuKosong'], [gMem, 'cMemKosong']].forEach(([g, id]) => isiGrafikDetik(g, id, [], [[]]));
-                    isiGrafikDetik(gTraf, 'cTrafKosong', [], [[], []]);
-                    ['hAvail', 'hSampel', 'hLat', 'hCpu', 'hMem'].forEach(id => $(id).textContent = '-');
-                }, () => LEBAR_DETIK[periode] || 600);
-
+                const jeda = ms => new Promise(r => setTimeout(r, ms));
                 let nomor = 0;
 
-                function muat(diam) {
+                function infoDetik(teks, galat) {
+                    $('detikInfo').classList.toggle('is-galat', galat);
+                    $('detikInfo').lastElementChild.textContent = teks;
+                }
+
+                // periode 5 / 10 Menit: perangkat dibaca & laporan diperbarui tiap detik sampai periode lain dipilih
+                async function muat(diam) {
                     const p = param(diam);
                     if (!p) return;
                     S.interface = p.interface;
                     urlState({ periode: p.periode || null, mulai: p.mulai || null, akhir: p.akhir || null });
                     const n = ++nomor;
-                    $('hGrafik').classList.add('is-muat'); // tanda sedang memuat (grafik diredupkan)
-                    const perDetik = !!detik && !!LEBAR_DETIK[p.periode];
+                    const perDetik = !!LEBAR_DETIK[p.periode];
+                    $('hGrafik').classList.add('is-muat'); // tanda sedang memuat (laporan diredupkan)
                     tampilDetik(perDetik);
-                    if (perDetik) {
-                        if (detik.aktif()) detik.ulang(); else detik.nyala();
-                        return;
-                    }
-                    if (detik) detik.mati();
-                    fetch(URL_HISTORY + '?' + new URLSearchParams(p), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-                        .then(r => r.json())
-                        .then(res => {
-                            if (n !== nomor || !res.ok) return;
+
+                    for (let pertama = true, tabel = 0; n === nomor; ) {
+                        if (!pertama && document.hidden) { await jeda(1000); continue; }
+                        const mulai = Date.now();
+                        try {
+                            const r = await fetch(URL_HISTORY + '?' + new URLSearchParams(p), { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+                            const res = await r.json();
+                            if (n !== nomor) return;
+                            if (!res.ok) throw new Error(res.pesan || 'gagal');
+                            $('hLabel').textContent = 'Rentang: ' + res.label_rentang + (perDetik ? ' (per detik)' : '');
+                            const penuh = pertama || mulai - tabel >= 5000; // tabel cukup tiap 5 detik, grafik tiap detik
+                            if (penuh) tabel = mulai;
+                            LaporanPing.isi(res.laporan, !penuh);
                             $('hGrafik').classList.remove('is-muat');
-                            const d = res.device, r = d.ringkas;
-                            $('hLabel').textContent = 'Rentang: ' + res.label_rentang;
-                            $('hAvail').textContent = fmt(r.uptime, 2, '%');
-                            $('hSampel').textContent = r.sampel + ' sampel polling';
-                            $('hLat').textContent = fmt(r.lat_avg, 2, ' ms') + ' / ' + fmt(r.lat_max, 2, ' ms');
-                            $('hLoss').textContent = 'Packet loss rata-rata ' + fmt(r.loss_avg, 2, '%');
-                            $('hCpu').textContent = fmt(r.cpu_avg, 1, '%') + ' / ' + fmt(r.cpu_max, 1, '%');
-                            $('hMem').textContent = fmt(r.mem_avg, 1, '%') + ' / ' + fmt(r.mem_max, 1, '%');
-                            isiGrafik(gLat, 'cLatKosong', d.label, [d.latency]);
-                            isiGrafik(gLoss, 'cLossKosong', d.label, [d.loss]);
-                            isiGrafik(gCpu, 'cCpuKosong', d.cpu.some(v => v !== null) ? d.label : [], [d.cpu]);
-                            isiGrafik(gMem, 'cMemKosong', d.mem.some(v => v !== null) ? d.label : [], [d.mem]);
-                            const t = res.traffic;
-                            const opsi = $('hIface').selectedOptions[0];
-                            $('hIfNama').innerHTML = t && opsi ? '<b>' + esc(opsi.textContent) + '</b> ·' : '';
-                            $('hTrafRingkas').textContent = t ? 'RX rata-rata ' + t.ringkas.rx_avg + ' (puncak ' + t.ringkas.rx_max + ') · TX rata-rata ' + t.ringkas.tx_avg + ' (puncak ' + t.ringkas.tx_max + ')' : '';
-                            isiGrafik(gTraf, 'cTrafKosong', t ? t.label : [], t ? [t.rx, t.tx] : [[], []]);
-                        })
-                        .catch(() => {
+                            if (perDetik) infoDetik(res.pesan || 'Diperbarui tiap detik selama halaman ini terbuka.', !!res.pesan);
+                            pertama = false;
+                        } catch (e) {
                             if (n !== nomor) return;
                             $('hGrafik').classList.remove('is-muat');
-                            Swal.fire({ icon: 'error', title: 'Gagal', text: 'Data history gagal dimuat.', confirmButtonColor: '#2f6bff' });
-                        });
+                            if (pertama) LaporanPing.kosong('Data history gagal dimuat.'); // laporan pilihan sebelumnya tidak dibiarkan tampil
+                            if (!perDetik) {
+                                Swal.fire({ icon: 'error', title: 'Gagal', text: 'Data history gagal dimuat.', confirmButtonColor: '#2f6bff' });
+                                return;
+                            }
+                            infoDetik('Data gagal diambil, dicoba lagi...', true);
+                            await jeda(4000);
+                        }
+                        if (!perDetik) return;
+                        await jeda(Math.max(200, 1000 - (Date.now() - mulai)));
+                    }
                 }
 
                 // ====== EXPORT PDF: pilih perusahaan / logo dulu ======

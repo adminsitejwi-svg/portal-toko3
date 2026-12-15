@@ -351,39 +351,21 @@ class NmsDetik
         return $detik > 0 && $detik <= self::JENDELA;
     }
 
-    /** Bentuknya sama dengan DeviceNmsModel::history(). */
-    public static function historyDevice(int $deviceId, int $jendela = self::JENDELA): array
+    /**
+     * Sampel ping dalam jendela (detik), urut waktu; bentuknya sama dengan DeviceNmsModel::sampelPing().
+     *
+     * @return list<array{0: int, 1: bool, 2: float|null, 3: float|null}> [detik unix, ping dibalas, ms, loss %]
+     */
+    public static function sampelPing(int $deviceId, int $jendela = self::JENDELA): array
     {
-        $p     = self::titik(self::baca('dev', $deviceId), 0, self::awalMetrik($deviceId), $jendela);
-        $kolom = static fn (int $k) => array_map(static fn ($x) => $x[$k] === null ? null : (float) $x[$k], $p);
-        $ada   = static fn (array $x) => array_filter($x, static fn ($v) => $v !== null);
-        $rata  = static fn (array $x, int $n) => ($x = $ada($x)) ? round(array_sum($x) / count($x), $n) : null;
-        $maks  = static fn (array $x, int $n) => ($x = $ada($x)) ? round(max($x), $n) : null;
+        $p = self::titik(self::baca('dev', $deviceId), 0, self::awalMetrik($deviceId), $jendela);
 
-        [$lat, $loss, $cpu, $mem] = [$kolom(1), $kolom(2), $kolom(3), $kolom(4)];
-        $n = count($p);
-
-        return [
-            'label'   => array_map(static fn ($x) => date('H:i:s', intdiv($x[0], 1000)), $p),
-            'latency' => $lat,
-            'loss'    => $loss,
-            'cpu'     => $cpu,
-            'mem'     => $mem,
-            'ringkas' => [
-                'sampel'   => $n,
-                'lat_avg'  => $rata($lat, 2),
-                'lat_max'  => $maks($lat, 2),
-                'loss_avg' => $rata($loss, 2),
-                'cpu_avg'  => $rata($cpu, 1),
-                'cpu_max'  => $maks($cpu, 1),
-                'mem_avg'  => $rata($mem, 1),
-                'mem_max'  => $maks($mem, 1),
-                'uptime'   => $n ? round(count($ada($lat)) / $n * 100, 2) : null,
-            ],
-        ];
+        return array_map(static fn ($x) => [
+            intdiv((int) $x[0], 1000), $x[1] !== null, $x[1] === null ? null : (float) $x[1], $x[2] === null ? null : (float) $x[2],
+        ], $p);
     }
 
-    /** Bentuknya sama dengan DeviceNmsModel::historyTraffic() / DeviceTrafficModel::grafik(). */
+    /** Bentuknya sama dengan DeviceTrafficModel::grafik(). */
     public static function historyTraffic(int $interfaceId, int $jendela = self::JENDELA): array
     {
         $p    = self::titik(self::baca('if', $interfaceId), 0, self::awalTraffic($interfaceId), $jendela);
@@ -392,12 +374,23 @@ class NmsDetik
         $rata = static fn (array $x) => DeviceTrafficModel::formatBps($x ? round(array_sum($x) / count($x)) : null);
         $maks = static fn (array $x) => DeviceTrafficModel::formatBps($x ? max($x) : null);
 
+        [$label, $slot] = self::slotDetik($p, $jendela);
+
         return [
-            'label'   => array_map(static fn ($x) => date('H:i:s', intdiv($x[0], 1000)), $p),
-            'rx'      => $rx,
-            'tx'      => $tx,
+            'label'   => $label,
+            'rx'      => GrafikDeret::kolom($slot, '1', 0),
+            'tx'      => GrafikDeret::kolom($slot, '2', 0),
+            'down'    => array_map(static fn ($x) => $x ? 0 : null, $slot), // ada sampel = interface terbaca
             'ringkas' => ['sampel' => count($p), 'rx_avg' => $rata($rx), 'rx_max' => $maks($rx), 'tx_avg' => $rata($tx), 'tx_max' => $maks($tx)],
         ];
+    }
+
+    /** Titik [ms, ...] -> satu slot per detik; detik tanpa sampel = null. */
+    private static function slotDetik(array $p, int $jendela): array
+    {
+        $baris = array_map(static fn ($x) => ['b' => intdiv($x[0], 1000), 'waktu' => date('Y-m-d H:i:s', intdiv($x[0], 1000))] + $x, $p);
+
+        return GrafikDeret::slot($baris, time() - min($jendela, self::JENDELA), time(), 1, 'H:i:s');
     }
 
     /** Sampel polling biasa 10 menit terakhir: mengisi grafik sebelum sampel per detik terkumpul. */

@@ -398,7 +398,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -591,31 +598,32 @@
         .rfo-field .sw-lebar { width: 320px; }
         .sw-tombol { height: 42px; padding: 0 18px; font-size: 13px; }
         .sw-hint { margin-top: 12px; font-size: 12.5px; color: var(--rf-muted); }
-        /* panel grafik gelap di mode terang & gelap, sama dengan halaman NMS */
+        /* panel grafik gaya PRTG, warnanya dari nms-grafik.js (ikut tema) */
         .sw-grid { display: grid; grid-template-columns: repeat(var(--sw-kol, 2), minmax(0, 1fr)); gap: 14px; }
-        .sw-card { background: #181b1f; border: 1px solid #2c3036; border-radius: 6px; padding: 14px; min-width: 0; display: flex; flex-direction: column; }
+        .sw-card { background: var(--gfx-panel); border: 1px solid var(--gfx-garis); border-radius: 6px; padding: 14px; min-width: 0; display: flex; flex-direction: column; }
         .sw-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
-        .sw-head strong { display: block; font-size: 13.5px; color: #e3e5e8; overflow-wrap: anywhere; line-height: 1.35; }
-        .sw-head small { display: block; margin-top: 2px; font-size: 11.5px; color: #a5abb5; }
+        .sw-head strong { display: block; font-size: 13.5px; color: var(--gfx-teks); overflow-wrap: anywhere; line-height: 1.35; }
+        .sw-head small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--gfx-redup); }
         .sw-st { font-weight: 700; }
-        .sw-st.is-up { color: #7eb26d; }
-        .sw-st.is-down { color: #f2786e; }
-        .sw-hapus { border: 0; background: transparent; color: #f2786e; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+        .sw-st.is-up { color: #16a34a; }
+        .sw-st.is-down { color: #ef4444; }
+        .sw-hapus { border: 0; background: transparent; color: #ef4444; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
         .sw-hapus:hover { text-decoration: underline; }
         .sw-chart { position: relative; height: 240px; }
-        .sw-kosong-data { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #a5abb5; font-size: 13px; text-align: center; }
+        .sw-kosong-data { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--gfx-redup); font-size: 13px; text-align: center; }
         .sw-kosong-data[hidden] { display: none; }
         .sw-kosong { grid-column: 1 / -1; text-align: center; padding: 50px 15px; border: 1px dashed var(--rf-border); border-radius: 14px; color: var(--rf-muted); font-size: 14px; }
 
         /* Fullscreen: hanya grafik, tinggi dibagi rata sesuai layout (layar NOC) */
-        #screenPage:fullscreen { width: 100vw; height: 100vh; margin: 0; padding: 12px; background: #0b0d10; display: flex; flex-direction: column; overflow: hidden; }
+        #screenPage:fullscreen { width: 100vw; height: 100vh; margin: 0; padding: 12px; background: #f4f7fa; display: flex; flex-direction: column; overflow: hidden; }
+        .dark #screenPage:fullscreen { background: #0b0d10; }
         #screenPage:fullscreen .sw-judul, #screenPage:fullscreen .sw-atur { display: none !important; }
         #screenPage:fullscreen .sw-grid { flex: 1; min-height: 0; gap: 10px; grid-template-rows: repeat(var(--sw-brs, 2), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
         #screenPage:fullscreen .sw-card { min-height: 0; padding: 9px 11px; overflow: hidden; }
         #screenPage:fullscreen .sw-head { margin-bottom: 4px; }
         #screenPage:fullscreen .sw-chart { flex: 1; min-height: 0; height: auto; }
         #screenPage:fullscreen .sw-hapus { display: none; }
-        #screenPage:fullscreen .sw-kosong { align-self: center; border-color: #2c3036; color: #a5abb5; }
+        #screenPage:fullscreen .sw-kosong { align-self: center; border-color: var(--gfx-garis); color: var(--gfx-redup); }
 
         @media (max-width: 850px) {
             .sw-grid { grid-template-columns: 1fr; }
@@ -814,9 +822,9 @@
                 grid.querySelector('.sw-kosong')?.remove();
                 grid.appendChild(kartu);
                 const chart = window.NmsGrafik ? NmsGrafik.buat(kartu.querySelector('canvas'), [], [
-                    { label: 'RX / Download', borderColor: NmsGrafik.WARNA.hijau },
-                    { label: 'TX / Upload', borderColor: NmsGrafik.WARNA.kuning }
-                ], formatBps, { maks: 1000 }) : null;
+                    { label: 'RX / Download', borderColor: NmsGrafik.WARNA.rx },
+                    { label: 'TX / Upload', borderColor: NmsGrafik.WARNA.tx }
+                ], formatBps, { maks: 1000, satuan: 'bps', total: true }) : null;
                 grafik.set(id, { chart, kartu });
             }
 
@@ -864,10 +872,7 @@
                         if (perDetik()) return;
                         NmsGrafik.modeDetik(g.chart, false);
                         const label = d ? d.label : [];
-                        g.chart.data.labels = label;
-                        g.chart.data.datasets[0].data = d ? d.rx : [];
-                        g.chart.data.datasets[1].data = d ? d.tx : [];
-                        g.chart.update('none');
+                        NmsGrafik.isi(g.chart, label, d ? [d.rx, d.tx] : [], d ? d.down : []);
                         const kosong = g.kartu.querySelector('.sw-kosong-data');
                         kosong.textContent = 'Belum ada data traffic pada rentang ini.';
                         kosong.hidden = label.length > 0;

@@ -394,7 +394,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -499,6 +506,11 @@
         $adaOld    = old('hostname', null, false) !== null;
         $centang   = static fn (string $k) => $adaOld ? (bool) old($k, false, false) : ($dv === null || (int) $dv[$k] === 1);
         $versi     = $val('snmp_version', 'v2c') ?: 'v2c';
+
+        // Penempatan di halaman PT (judul & sub judul); device baru dari halaman PT langsung terisi
+        $ptPilih    = (string) $val('pt', $dv === null ? ($dariPt ?? '') : '');
+        $judulPilih = (int) $val('judul_id', $dv === null && $dariPt ? $dariJudul : 0);
+        $urlKembali = site_url($dariPt ? 'DeviceMonitoring/pt/' . $dariPt . ($judulPilih && $ptPilih === $dariPt ? '?judul=' . $judulPilih : '') : 'DeviceMonitoring');
         $adaComm   = $edit && $M::dekripsi($dv['snmp_community']) !== '';
         ?>
         <style>
@@ -635,7 +647,7 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <a href="<?= site_url('DeviceMonitoring') ?>" class="rfo-btn rfo-btn-gray">
+                    <a href="<?= $urlKembali ?>" class="rfo-btn rfo-btn-gray">
                         <i class="ti ti-arrow-left"></i> Kembali
                     </a>
                 </div>
@@ -645,6 +657,10 @@
                 <?= csrf_field() ?>
                 <?php if ($edit) : ?>
                     <input type="hidden" name="id" value="<?= (int) $dv['id'] ?>">
+                <?php endif; ?>
+
+                <?php if ($dariPt) : ?>
+                    <input type="hidden" name="dari_pt" value="<?= esc($dariPt, 'attr') ?>">
                 <?php endif; ?>
 
                 <!-- 1. INFORMASI DEVICE -->
@@ -685,6 +701,27 @@
                             </div>
                             <input type="text" name="device_group_lain" id="device_group_lain" maxlength="100" value="<?= esc($groupLain) ?>" placeholder="Tulis device group, contoh: Access Point" class="rf-input mt-2 hidden">
                         </div>
+                        <?php if ($judulSiap) : ?>
+                            <div class="rf-group md:col-span-2">
+                                <label class="rf-label" for="pt"><i class="ti ti-building-skyscraper"></i> PT</label>
+                                <select name="pt" id="pt" class="rf-input">
+                                    <option value="">Belum ditentukan</option>
+                                    <?php foreach (\App\Models\DeviceJudulModel::PT as $slug => $nama) : ?>
+                                        <option value="<?= esc($slug, 'attr') ?>" <?= $ptPilih === $slug ? 'selected' : '' ?>><?= esc($nama) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="rf-group">
+                                <label class="rf-label" for="pilihJudul"><i class="ti ti-folder"></i> Judul<?php if ($dv === null && $dariPt) : ?> <span class="req">*</span><?php endif; ?></label>
+                                <select id="pilihJudul" class="rf-input"></select>
+                                <p class="rf-hint">Judul dibuat di halaman PT masing-masing (menu Device Monitoring).</p>
+                            </div>
+                            <div class="rf-group">
+                                <label class="rf-label" for="pilihSubJudul"><i class="ti ti-folders"></i> Sub Judul</label>
+                                <select id="pilihSubJudul" class="rf-input"></select>
+                            </div>
+                            <input type="hidden" name="judul_id" id="judul_id">
+                        <?php endif; ?>
                         <div class="rf-group md:col-span-2">
                             <label class="rf-label" for="deskripsi"><i class="ti ti-notes"></i> Description</label>
                             <textarea name="deskripsi" id="deskripsi" rows="3" placeholder="Opsional" class="rf-input"><?= esc($val('deskripsi')) ?></textarea>
@@ -753,7 +790,7 @@
 
                 <div class="rfo-actions">
                     <button type="submit" class="rfo-btn rfo-btn-blue"><i class="ti ti-device-floppy"></i> Simpan</button>
-                    <button type="button" class="rfo-btn rfo-btn-gray" onclick="window.location.href='<?= site_url('DeviceMonitoring') ?>'"><i class="ti ti-arrow-left"></i> Kembali</button>
+                    <button type="button" class="rfo-btn rfo-btn-gray" onclick="window.location.href='<?= $urlKembali ?>'"><i class="ti ti-arrow-left"></i> Kembali</button>
                 </div>
             </form>
         </div>
@@ -763,7 +800,27 @@
         <datalist id="saran_<?= esc($kolom, 'attr') ?>"><?php foreach ($isi as $v) : ?><option value="<?= esc($v, 'attr') ?>"></option><?php endforeach; ?></datalist>
     <?php endforeach; ?>
 
+    <?= $judulSiap ? view('DeviceMonitoring/_pilih_judul') : '' ?>
     <script>
+        <?php if ($judulSiap) : ?>
+        // Judul / Sub Judul mengikuti PT yang dipilih
+        (function () {
+            const POHON = <?= json_encode(array_map(static fn ($p) => array_map(static fn ($j) => ['id' => (int) $j['id'], 'nama' => $j['nama'], 'jalur' => $j['jalur'], 'leluhur' => $j['leluhur']], array_values($p)), $pohon), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+            const pt = document.getElementById('pt');
+            const WAJIB = <?= $dv === null && $dariPt ? 'true' : 'false' ?>; // device baru dari halaman PT selalu masuk ke sebuah judul
+            const isi = pasanganJudul(document.getElementById('pilihJudul'), document.getElementById('pilihSubJudul'), document.getElementById('judul_id'));
+            function isiJudul(terpilih) {
+                const list = POHON[pt.value] || [];
+                isi(list, terpilih, {
+                    wajib: WAJIB,
+                    kosongJudul: !pt.value ? '-- Pilih PT dulu --' : (!list.length ? '-- PT ini belum punya Judul --' : (WAJIB ? '-- Pilih Judul --' : '-- Tanpa Judul --'))
+                });
+            }
+            pt.addEventListener('change', () => isiJudul(0));
+            isiJudul(<?= $judulPilih ?>);
+        })();
+        <?php endif; ?>
+
         const ADA_COMMUNITY = <?= $adaComm ? 'true' : 'false' ?>;
 
         function escapeHtml(s) {

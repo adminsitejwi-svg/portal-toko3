@@ -6,7 +6,7 @@
     <link rel="icon" type="image/png" href="<?= base_url('favicon-N.png') ?>?v=4">
     <link rel="shortcut icon" type="image/png" href="<?= base_url('favicon-N.png') ?>?v=4">
     <link rel="apple-touch-icon" href="<?= base_url('favicon-N.png') ?>?v=4">
-    <title>Device Monitoring</title>
+    <title><?= $pt ? esc($namaPt) . ' - ' : '' ?>Device Monitoring</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -162,6 +162,7 @@
             z-index: 2;
             box-shadow: inset 0 -1px 0 var(--rf-border);
         }
+
     </style>
     <link rel="stylesheet" href="<?= base_url('assets/theme/rfo.css') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/rfo.css') ?: '1' ?>">
     <script src="<?= base_url('assets/theme/rfo.js') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/rfo.js') ?: '1' ?>" defer></script>
@@ -394,7 +395,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -511,6 +519,8 @@
             ];
             $tampil = service('request')->getGet('tampil');
             $tampil = isset($tampilOpsi[$tampil]) ? $tampil : '';
+            $urlIni = site_url($pt ? 'DeviceMonitoring/pt/' . $pt : 'DeviceMonitoring');
+            $qPt    = $pt ? '?pt=' . $pt : ''; // dibawa ke form / view agar tombol Kembali & simpan balik ke halaman PT
             $tabel  = $tampil ? array_values(array_filter($device, $tampilOpsi[$tampil][1])) : $device;
             ?>
 
@@ -519,9 +529,11 @@
                 <div class="flex items-center gap-4">
                     <span class="rfo-title-ic is-sky"><i class="ti ti-device-desktop-analytics"></i></span>
                     <div>
-                        <h1 class="rfo-title">Device Monitoring</h1>
+                        <h1 class="rfo-title"><?= $pt ? esc($namaPt) : 'Device Monitoring' ?></h1>
                         <?php if ($tampil) : ?>
                             <p class="rfo-subtitle">Menampilkan: <b><?= $tampilOpsi[$tampil][0] ?></b> (<?= count($tabel) ?> data)</p>
+                        <?php elseif ($pt) : ?>
+                            <p class="rfo-subtitle">Device Monitoring per judul &amp; sub judul</p>
                         <?php else : ?>
                             <p class="rfo-subtitle">Monitoring perangkat jaringan lewat SNMP, status diperbarui otomatis sesuai polling interval</p>
                         <?php endif; ?>
@@ -529,17 +541,23 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <?php if ($tampil) : ?>
-                        <a href="<?= site_url('DeviceMonitoring') ?>" class="rfo-btn rfo-btn-gray">
+                        <a href="<?= $urlIni ?>" class="rfo-btn rfo-btn-gray">
                             <i class="ti ti-list"></i> Semua Device
                         </a>
                     <?php endif; ?>
                     <?php if ($tabelSiap) : ?>
-                        <button type="button" id="btnPollSemua" onclick="pollSemua()" class="rfo-btn rfo-btn-green border-0 cursor-pointer">
+                        <button type="button" id="btnPollSemua" onclick="pollSemua()" class="rfo-btn <?= $pt ? 'rfo-btn-gray' : 'rfo-btn-green' ?> border-0 cursor-pointer">
                             <i class="ti ti-refresh"></i> Poll Sekarang
                         </button>
-                        <a href="<?= site_url('DeviceMonitoring/create') ?>" class="rfo-btn rfo-btn-blue">
-                            <i class="ti ti-plus"></i> Tambah Device
-                        </a>
+                        <?php if (! $pt) : ?>
+                            <a href="<?= site_url('DeviceMonitoring/create') ?>" class="rfo-btn rfo-btn-blue">
+                                <i class="ti ti-plus"></i> Tambah Device
+                            </a>
+                        <?php elseif ($judulSiap) : ?>
+                            <button type="button" onclick="formJudul(0)" class="rfo-btn rfo-btn-gray border-0 cursor-pointer"><i class="ti ti-folder-plus"></i> Tambah Judul</button>
+                            <button type="button" onclick="formJudul(JUDUL_AKTIF, 0, true)" class="rfo-btn rfo-btn-green border-0 cursor-pointer"><i class="ti ti-folders"></i> Tambah Sub Judul</button>
+                            <button type="button" onclick="tambahDevice()" class="rfo-btn rfo-btn-blue border-0 cursor-pointer"><i class="ti ti-plus"></i> Tambah Device</button>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -551,9 +569,16 @@
                 </div>
             <?php endif; ?>
 
+            <?php if ($pt && $tabelSiap && ! $judulSiap) : ?>
+                <div class="rfo-panel mb-6">
+                    <p class="font-semibold text-red-600"><i class="ti ti-database-off"></i> Tabel Judul Device Monitoring belum ada.</p>
+                    <p class="rfo-subtitle mt-1">Jalankan file <b>database/d_device_judul.sql</b> di database, lalu muat ulang halaman ini.</p>
+                </div>
+            <?php endif; ?>
+
             <!-- KARTU STATISTIK -->
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
-                <a href="<?= site_url('DeviceMonitoring') ?>" class="rfo-stat rfo-stat-blue rfo-stat-link<?= $tampil === '' ? ' is-active' : '' ?>">
+                <a href="<?= $urlIni ?>" class="rfo-stat rfo-stat-blue rfo-stat-link<?= $tampil === '' ? ' is-active' : '' ?>">
                     <span class="rfo-stat-ic"><i class="ti ti-devices"></i></span>
                     <div>
                         <div class="rfo-stat-label">Total Device</div>
@@ -562,7 +587,7 @@
                     </div>
                     <i class="ti ti-chart-bar rfo-stat-chart"></i>
                 </a>
-                <a href="<?= site_url('DeviceMonitoring') . '?tampil=up' ?>" class="rfo-stat rfo-stat-green rfo-stat-link<?= $tampil === 'up' ? ' is-active' : '' ?>">
+                <a href="<?= $urlIni . '?tampil=up' ?>" class="rfo-stat rfo-stat-green rfo-stat-link<?= $tampil === 'up' ? ' is-active' : '' ?>">
                     <span class="rfo-stat-ic"><i class="ti ti-circle-check"></i></span>
                     <div>
                         <div class="rfo-stat-label">Up</div>
@@ -571,7 +596,7 @@
                     </div>
                     <i class="ti ti-chart-bar rfo-stat-chart"></i>
                 </a>
-                <a href="<?= site_url('DeviceMonitoring') . '?tampil=down' ?>" class="rfo-stat rfo-stat-red rfo-stat-link<?= $tampil === 'down' ? ' is-active' : '' ?>">
+                <a href="<?= $urlIni . '?tampil=down' ?>" class="rfo-stat rfo-stat-red rfo-stat-link<?= $tampil === 'down' ? ' is-active' : '' ?>">
                     <span class="rfo-stat-ic"><i class="ti ti-circle-x"></i></span>
                     <div>
                         <div class="rfo-stat-label">Down</div>
@@ -580,7 +605,7 @@
                     </div>
                     <i class="ti ti-chart-bar rfo-stat-chart"></i>
                 </a>
-                <a href="<?= site_url('DeviceMonitoring') . '?tampil=lainnya' ?>" class="rfo-stat rfo-stat-amber rfo-stat-link<?= $tampil === 'lainnya' ? ' is-active' : '' ?>">
+                <a href="<?= $urlIni . '?tampil=lainnya' ?>" class="rfo-stat rfo-stat-amber rfo-stat-link<?= $tampil === 'lainnya' ? ' is-active' : '' ?>">
                     <span class="rfo-stat-ic"><i class="ti ti-hourglass-high"></i></span>
                     <div>
                         <div class="rfo-stat-label">Belum Termonitor</div>
@@ -591,6 +616,11 @@
                 </a>
             </div>
 
+            <?php if ($pt && $judulSiap) : ?>
+                <?= view('DeviceMonitoring/_pt', compact('pt', 'namaPt', 'pohon', 'device', 'semuaDevice', 'tabel', 'tampil', 'status', 'statusBadge', 'groupBadge', 'fmt', 'qPt')) ?>
+            <?php endif; ?>
+
+            <?php if (! $pt) : ?>
             <!-- FILTER + TABEL -->
             <div class="rfo-panel">
                 <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
@@ -644,6 +674,9 @@
                                 <th>No</th>
                                 <th class="no-export">Aksi</th>
                                 <th>Hostname</th>
+                                <?php if ($judulSiap) : ?>
+                                    <th>PT / Judul</th>
+                                <?php endif; ?>
                                 <th>IP Address</th>
                                 <th>Vendor</th>
                                 <th>Model</th>
@@ -666,13 +699,13 @@
                                 [$gKelas, $gIkon] = $groupBadge((string) $row['device_group']);
                                 $bisaPoll = \App\Models\DeviceMonitoringModel::bisaPoll($row);
                                 ?>
-                                <tr data-id="<?= (int) $row['id'] ?>">
+                                <tr data-id="<?= (int) $row['id'] ?>" data-judul="<?= (int) ($row['judul_id'] ?? 0) ?>">
                                     <td><?= $no++; ?></td>
                                     <td>
-                                        <a href="<?= site_url('DeviceMonitoring/view/' . $row['id']) ?>" class="act act-view" title="Lihat detail">
+                                        <a href="<?= site_url('DeviceMonitoring/view/' . $row['id'] . $qPt) ?>" class="act act-view" title="Lihat detail">
                                             <i class="ti ti-eye"></i> View
                                         </a>
-                                        <a href="<?= site_url('DeviceMonitoring/edit/' . $row['id']) ?>" class="act act-edit" title="Edit">
+                                        <a href="<?= site_url('DeviceMonitoring/edit/' . $row['id'] . $qPt) ?>" class="act act-edit" title="Edit">
                                             <i class="ti ti-pencil"></i> Edit
                                         </a>
                                         <button type="button" onclick="confirmDelete(<?= (int) $row['id'] ?>, this.dataset.nama)" data-nama="<?= esc($row['hostname'] . ' (' . $row['ip_address'] . ')', 'attr') ?>" class="act act-del" title="Hapus">
@@ -685,6 +718,10 @@
                                         <?php endif; ?>
                                     </td>
                                     <td class="col-bold"><?= esc($row['hostname']); ?></td>
+                                    <?php if ($judulSiap) : ?>
+                                        <?php $tempat = implode(' › ', array_filter([$row['nama_pt'], $row['jalur']])); ?>
+                                        <td><span class="cell-clip" title="<?= esc($tempat, 'attr') ?>"><?= esc($tempat ?: '-') ?></span></td>
+                                    <?php endif; ?>
                                     <td><span class="cell-ic"><i class="ti ti-network" style="color:#2f6bff"></i><?= esc($row['ip_address']); ?></span></td>
                                     <td data-search="<?= esc($row['vendor']) ?>"><span class="cell-ic"><i class="ti ti-building-factory-2" style="color:#6d5dfc"></i><?= esc($row['vendor']); ?></span></td>
                                     <td><?= esc($row['model'] ?: '-'); ?></td>
@@ -706,6 +743,7 @@
                 </div>
                 <p class="rf-hint mt-3"><i class="ti ti-info-circle"></i> Selama halaman ini terbuka, device di-poll otomatis sesuai polling interval masing-masing (dicek tiap 15 detik). <span id="infoPoll"></span></p>
             </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -722,7 +760,7 @@
                 confirmButtonText: 'Ya, Hapus!',
                 cancelButtonText: 'Batal'
             }).then((result) => {
-                if (result.isConfirmed) window.location.href = "<?= site_url('DeviceMonitoring/delete/') ?>" + id;
+                if (result.isConfirmed) window.location.href = "<?= site_url('DeviceMonitoring/delete/') ?>" + id<?php if ($pt) : ?> + '<?= $qPt ?>' + (window.JUDUL_AKTIF > 0 ? '&judul=' + window.JUDUL_AKTIF : '')<?php endif; ?>;
             });
         }
 
@@ -742,8 +780,10 @@
         const STATUS_BADGE = <?= json_encode($statusBadge, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
         function perbaruiBaris(d) {
-            const tr = document.querySelector('#dmTable tbody tr[data-id="' + d.id + '"]');
-            if (!tr || !window.DM_TABLE) return;
+            if (!window.DM_TABLE) return;
+            // semua baris, termasuk yang sedang tersaring / di halaman lain
+            const tr = window.DM_TABLE.rows().nodes().toArray().find(r => +r.dataset.id === d.id);
+            if (!tr) return;
             const [kelas, ikon] = STATUS_BADGE[d.status] || STATUS_BADGE.Unknown;
             const st = tr.querySelector('.dm-status');
             st.innerHTML = '<span class="rb ' + kelas + '"><i class="ti ' + ikon + '"></i>' + escapeHtml(d.status) + '</span>' +
@@ -773,8 +813,15 @@
                 .then(r => r.json())
                 .then(res => {
                     if (!res.ok) return;
+                    <?php if ($pt) : ?>
+                    // hanya device milik PT ini yang dihitung
+                    res.device = res.device.filter(d => DEVICE_PT.has(d.id));
+                    <?php endif; ?>
                     res.device.forEach(perbaruiBaris);
                     perbaruiStatistik(res.device);
+                    <?php if ($pt && $judulSiap) : ?>
+                    segarkanPt(res.device);
+                    <?php endif; ?>
                     window.DM_TABLE && window.DM_TABLE.draw(false);
                     const jam = new Date().toLocaleTimeString('id-ID');
                     document.getElementById('infoPoll').textContent = 'Terakhir dicek ' + jam + (res.dipoll ? ' (' + res.dipoll + ' device di-poll).' : '.');
@@ -807,6 +854,9 @@
                     if (res.device) {
                         perbaruiBaris(res.device);
                         window.DM_TABLE.draw(false);
+                        <?php if ($pt && $judulSiap) : ?>
+                        segarkanPt([res.device]);
+                        <?php endif; ?>
                     }
                     Swal.fire({ icon: res.ok ? 'success' : 'error', title: res.ok ? 'Terhubung' : 'Tidak Terhubung', html: res.pesan, confirmButtonColor: '#2f6bff' });
                 })
@@ -819,6 +869,7 @@
     </script>
 
     <script>
+        <?php if (! $pt) : ?>
         $(document).ready(function() {
             const exportConfig = {
                 exportOptions: {
@@ -835,7 +886,7 @@
             const tombol = (jenis, teks, ikon, extra) => Object.assign({
                 extend: jenis,
                 text: '<i class="ti ' + ikon + '"></i> ' + teks,
-                title: 'Data Device Monitoring',
+                title: <?= json_encode('Data Device Monitoring', JSON_HEX_TAG) ?>,
                 ...exportConfig,
                 action: function(e, dt, button, config) {
                     if (isTableEmpty(dt)) return showEmptyExportAlert();
@@ -907,16 +958,22 @@
                 const re = this.value ? '^' + $.fn.dataTable.util.escapeRegex(this.value) + (persis ? '$' : '') : '';
                 table.column(col).search(re, true, false).draw();
             });
-            filterKolom('#filterVendor', 4);
-            filterKolom('#filterGroup', 6);
-            filterKolom('#filterStatus', 10, false);
+            // kolom PT / Judul (bila ada) menggeser nomor kolom setelah Hostname
+            const geser = <?= $judulSiap ? 1 : 0 ?>;
+            filterKolom('#filterVendor', 4 + geser);
+            filterKolom('#filterGroup', 6 + geser);
+            filterKolom('#filterStatus', 10 + geser, false);
 
             $('#customSearch').on('keyup', function() {
                 table.search(this.value).draw();
             });
 
+        });
+        <?php endif; ?>
+
+        $(document).ready(function() {
             // ====== POLLING OTOMATIS: cek tiap 15 detik, server hanya mem-poll device yang sudah waktunya ======
-            <?php if ($tabelSiap && $device) : ?>
+            <?php if ($device && (! $pt || $judulSiap)) : ?>
                 pollJatuhTempo(false);
                 setInterval(() => {
                     if (!document.hidden) pollJatuhTempo(false);

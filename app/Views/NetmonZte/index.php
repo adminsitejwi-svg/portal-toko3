@@ -397,7 +397,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -1260,7 +1267,7 @@
                     Chart.register({ id: 'nzteBatas', afterDatasetsDraw(c) {
                         if (!c.$batas) return;
                         const y = c.scales.y, a = c.chartArea, k = c.ctx;
-                        [[-25, '#eab839', 'Lemah -25'], [-28, '#e24d42', 'Sangat lemah -28']].forEach(([v, w, teks]) => {
+                        [[-25, '#d97706', 'Lemah -25'], [-28, '#e24d42', 'Sangat lemah -28']].forEach(([v, w, teks]) => {
                             if (v < y.min || v > y.max) return;
                             const py = y.getPixelForValue(v);
                             k.save(); k.setLineDash([5, 4]); k.lineWidth = 1; k.strokeStyle = w;
@@ -1303,12 +1310,9 @@
                             ? d.toLocaleString('id-ID', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
                             : d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
                     });
-                    grafikRiw.data.labels = label;
-                    grafikRiw.data.datasets[0].data = data.map(p => p.rx);
-                    grafikRiw.data.datasets[1].data = perDetik ? data.map(p => p.olt_rx ?? null) : [];
                     const v = isiKartuRiw(data, RENTANG_RIW[rentangRiw]);
                     skalaRiw(v.concat(perDetik ? data.map(p => p.olt_rx).filter(x => typeof x === 'number') : []));
-                    grafikRiw.update('none');
+                    NmsGrafik.isi(grafikRiw, label, [data.map(p => p.rx), perDetik ? data.map(p => p.olt_rx ?? null) : []]);
                     document.getElementById('riwKosong').hidden = data.length > 0;
                 }
 
@@ -1329,15 +1333,10 @@
                     box.querySelectorAll('.tm-rentang button').forEach(b => b.classList.toggle('is-active', b.dataset.rentang === rentangRiw));
                     if (!grafikRiw) {
                         grafikRiw = NmsGrafik.buat(document.getElementById('grafikRiw'), [], [
-                            { label: 'Rx ONU (down)', borderColor: NmsGrafik.WARNA.biru, fill: 'start' },
-                            { label: 'Rx OLT (up)', borderColor: NmsGrafik.WARNA.hijau, fill: false }
-                        ], fmtDbm);
+                            { label: 'Rx ONU (down)', borderColor: NmsGrafik.WARNA.utama, area: true },
+                            { label: 'Rx OLT (up)', borderColor: NmsGrafik.WARNA.rx }
+                        ], fmtDbm, { satuan: 'dBm', bebas: true, down: false });
                         grafikRiw.$batas = true;
-                        const y = grafikRiw.options.scales.y;
-                        y.beginAtZero = false;
-                        y.ticks.callback = v => (+v).toFixed(1) + ' dBm';
-                        // legenda hanya untuk seri yang berisi data (Rx OLT hanya ada di 5 Menit live)
-                        grafikRiw.options.plugins.legend.labels.filter = (i, d) => (d.datasets[i.datasetIndex].data || []).length > 0;
                     }
                     const nomor = ++nomorRiw;
                     infoRiw('');
@@ -1439,13 +1438,13 @@
                 .tm-mini { border:1px solid var(--rf-border,#e3e8ee);border-radius:10px;padding:12px 14px;background:var(--rf-soft,#f8fafc) }
                 .tm-mini-label { font-size:12px;color:var(--rf-muted,#64748b);margin-bottom:6px;font-weight:600 }
                 .tm-mini-value { font-size:18px;font-weight:700;color:var(--rf-text,#1e293b);line-height:1.3;font-variant-numeric:tabular-nums }
-                .tm-chart-box { position:relative;height:300px;padding:14px;background:#181b1f;border:1px solid #2c3036;border-radius:6px }
-                .tm-chart-kosong { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;color:#a5abb5;font-size:14px }
+                .tm-chart-box { position:relative;height:300px;padding:14px;background:var(--gfx-panel);border:1px solid var(--gfx-garis);border-radius:6px }
+                .tm-chart-kosong { position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--gfx-redup);font-size:14px }
                 .tm-chart-kosong[hidden] { display:none }
                 .tm-chart-box canvas { transition:opacity .2s ease }
                 .onu-riw.is-muat .tm-chart-box canvas { opacity:.35 }
                 .onu-riw.is-muat .tm-chart-kosong { display:none }
-                .onu-riw.is-muat .tm-chart-box::after { content:"Memuat data...";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#e3e5e8 }
+                .onu-riw.is-muat .tm-chart-box::after { content:"Memuat data...";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--gfx-teks) }
                 @media (max-width:640px) { .onu-riw-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } .tm-chart-box { height:240px } .tm-rentang button { padding:6px 8px } }
             </style>
             <?php endif; ?>

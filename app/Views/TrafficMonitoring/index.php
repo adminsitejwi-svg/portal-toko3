@@ -398,7 +398,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] text-white font-semibold">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -659,12 +666,12 @@
 
                         <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
                             <div class="tm-mini">
-                                <div class="tm-mini-label"><i class="ti ti-arrow-down" style="color:#7eb26d"></i> RX / Download</div>
+                                <div class="tm-mini-label"><i class="ti ti-arrow-down" style="color:var(--gfx-rx)"></i> RX / Download</div>
                                 <div class="tm-mini-value" id="nowRx">-</div>
                                 <div class="rb-sub" id="nowWaktu">-</div>
                             </div>
                             <div class="tm-mini">
-                                <div class="tm-mini-label"><i class="ti ti-arrow-up" style="color:#eab839"></i> TX / Upload</div>
+                                <div class="tm-mini-label"><i class="ti ti-arrow-up" style="color:var(--gfx-tx)"></i> TX / Upload</div>
                                 <div class="tm-mini-value" id="nowTx">-</div>
                                 <div class="rb-sub">Rate sampel terakhir</div>
                             </div>
@@ -794,16 +801,16 @@
         .tm-mini-label { font-size: 12px; color: var(--rf-muted); margin-bottom: 6px; font-weight: 600; }
         .tm-mini-value { font-size: 20px; font-weight: 700; color: var(--rf-text); line-height: 1.3; }
         .tm-mini-dua { font-size: 15px; display: flex; flex-direction: column; }
-        /* panel grafik gelap di mode terang & gelap, sama dengan halaman NMS */
-        .tm-chart-box { position: relative; height: 320px; padding: 14px; background: #181b1f; border: 1px solid #2c3036; border-radius: 6px; }
-        .tm-chart-kosong { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: #a5abb5; font-size: 14px; }
+        /* panel grafik gaya PRTG, warnanya dari nms-grafik.js (ikut tema) */
+        .tm-chart-box { position: relative; height: 320px; padding: 14px; background: var(--gfx-panel); border: 1px solid var(--gfx-garis); border-radius: 6px; }
+        .tm-chart-kosong { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--gfx-redup); font-size: 14px; }
         .tm-chart-kosong[hidden], .tm-detik[hidden] { display: none; }
         .tm-detik.is-galat, .tm-detik.is-galat .ti { color: #ef4444; }
         /* tanda sedang memuat, sama dengan History Monitoring (NMS Management) */
         .tm-chart-box canvas, .tm-mini-dua { transition: opacity .2s ease; }
         #panelGrafik.is-muat .tm-chart-box canvas, #panelGrafik.is-muat .tm-mini-dua { opacity: .35; }
         #panelGrafik.is-muat .tm-chart-kosong { display: none; }
-        #panelGrafik.is-muat .tm-chart-box::after { content: "Memuat data..."; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #e3e5e8; }
+        #panelGrafik.is-muat .tm-chart-box::after { content: "Memuat data..."; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--gfx-teks); }
         .tm-bar { display: inline-block; vertical-align: middle; width: 60px; height: 6px; border-radius: 3px; background: var(--rf-border); margin-right: 8px; overflow: hidden; }
         .tm-bar span { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #f59e0b 70%, #ef4444); }
         .tm-cek { cursor: pointer; gap: 8px; }
@@ -903,9 +910,9 @@
             const canvas = document.getElementById('grafikTraffic');
             if (!canvas || !window.NmsGrafik) return;
             grafik = NmsGrafik.buat(canvas, [], [
-                { label: 'RX / Download', borderColor: NmsGrafik.WARNA.hijau },
-                { label: 'TX / Upload', borderColor: NmsGrafik.WARNA.kuning }
-            ], formatBps, { maks: 1000 });
+                { label: 'RX / Download', borderColor: NmsGrafik.WARNA.rx },
+                { label: 'TX / Upload', borderColor: NmsGrafik.WARNA.tx }
+            ], formatBps, { maks: 1000, satuan: 'bps', total: true });
             siapkanDetik();
         }
 
@@ -984,10 +991,7 @@
                     if (!res.ok) throw new Error(res.pesan || 'gagal');
                     panel.classList.remove('is-muat');
                     NmsGrafik.modeDetik(grafik, false);
-                    grafik.data.labels = res.label;
-                    grafik.data.datasets[0].data = res.rx;
-                    grafik.data.datasets[1].data = res.tx;
-                    grafik.update('none');
+                    NmsGrafik.isi(grafik, res.label, [res.rx, res.tx], res.down);
                     document.getElementById('grafikKosong').hidden = res.label.length > 0;
                     const r = res.ringkas;
                     document.getElementById('avgRx').innerHTML = '<i class="ti ti-arrow-down"></i> ' + escapeHtml(r.rx_avg);
@@ -1001,9 +1005,7 @@
                     // grafik interface sebelumnya dikosongkan agar tidak dikira milik interface yang baru dipilih
                     panel.classList.remove('is-muat');
                     NmsGrafik.modeDetik(grafik, false);
-                    grafik.data.labels = [];
-                    grafik.data.datasets.forEach(d => d.data = []);
-                    grafik.update('none');
+                    NmsGrafik.isi(grafik, [], []);
                     ['avgRx', 'avgTx', 'maxRx', 'maxTx'].forEach(id => document.getElementById(id).textContent = '-');
                     document.getElementById('grafikKosong').hidden = false;
                     Swal.fire({ icon: 'error', title: 'Gagal', text: 'Data grafik gagal dimuat.', confirmButtonColor: '#2f6bff' });

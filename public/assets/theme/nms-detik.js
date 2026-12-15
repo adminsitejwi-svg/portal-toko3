@@ -3,7 +3,7 @@
    o.jendela = () => lebar grafik dalam detik (300 = 5 Menit, default 600); penyangga tetap 600 detik agar ganti 5 <-> 10 Menit tidak mengulang.
    const d = NmsDetik.buat({
        url: sejak => alamat endpoint (sejak = waktu titik terakhir, ms),
-       terima: D => ...,      // D.label[600], D.traffic [rx, tx], D.metrik [latency, loss, cpu, ram], D.akhir, D.ringkas
+       terima: D => ...,      // D.label[600], D.traffic [rx, tx], D.metrik [latency, loss, cpu, ram], D.down, D.akhir, D.ringkas
        status: (teks, galat) => ...
    });
    d.nyala(); d.mati(); d.ulang() (ganti interface / device)
@@ -125,7 +125,7 @@
             const simpanDari = ujung - JENDELA + 1, awal = ujung - lebarDari(o) + 1;
             [traffic, metrik].forEach(m => m.forEach((v, k) => { if (k < simpanDari) m.delete(k); }));
 
-            const label = [], rx = [], tx = [], kolom = [[], [], [], []];
+            const label = [], rx = [], tx = [], down = [], kolom = [[], [], [], []];
             let sampel = 0, balas = 0;
             for (let s = awal; s <= ujung; s++) {
                 label.push(jam(s));
@@ -133,6 +133,7 @@
                 rx.push(t ? t[0] : null);
                 tx.push(t ? t[1] : null);
                 kolom.forEach((k, i) => k.push(m ? m[i] : null));
+                down.push(m ? (m[0] === null ? 100 : 0) : null); // ping tidak dibalas
                 if (m) {
                     sampel++;
                     if (m[0] !== null) balas++;
@@ -142,6 +143,7 @@
                 label: label,
                 traffic: [rx, tx],
                 metrik: kolom,
+                down: down,
                 sumber: res.sumber,
                 akhir: {
                     traffic: akhirT ? { waktu: jam(Math.floor(akhirT / 1000)), nilai: traffic.get(Math.floor(akhirT / 1000)) || null } : null,
@@ -227,16 +229,12 @@
     }
 
     // isi grafik NmsGrafik dengan jendela 300 / 600 detik; true kalau ada titik
-    function isi(g, label, data) {
+    function isi(g, label, data, down) {
         if (!g) return false;
         const n = data.map(d => d.reduce((x, v) => x + (v !== null ? 1 : 0), 0));
         NmsGrafik.modeDetik(g, true);
-        g.data.labels = label;
-        data.forEach((d, i) => {
-            g.data.datasets[i].data = d;
-            g.data.datasets[i].titikTunggal = n[i] === 1;
-        });
-        g.update('none');
+        // tanpa data downtime sendiri (traffic): detik yang punya sampel = perangkat membalas
+        NmsGrafik.isi(g, label, data, down || label.map((x, i) => data[0][i] === null ? null : 0));
         return n.some(x => x > 0);
     }
 

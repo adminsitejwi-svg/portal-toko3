@@ -128,7 +128,7 @@ class Screen extends BaseController
         foreach ($ids as $id) {
             if (isset($aktif[$id])) {
                 $g           = $model->grafik($id, $rentang);
-                $grafik[$id] = ['label' => $g['label'], 'rx' => $g['rx'], 'tx' => $g['tx'], 'status' => $aktif[$id]['status']];
+                $grafik[$id] = ['label' => $g['label'], 'rx' => $g['rx'], 'tx' => $g['tx'], 'down' => $g['down'], 'status' => $aktif[$id]['status']];
             }
         }
 

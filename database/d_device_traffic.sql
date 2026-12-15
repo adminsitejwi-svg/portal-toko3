@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS `d_device_interface_traffic` (
   `tx_bps` bigint(20) unsigned NOT NULL DEFAULT 0,
   `checked_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `idx_interface_checked` (`interface_id`, `checked_at`),
+  KEY `idx_interface_checked` (`interface_id`, `checked_at`, `rx_bps`, `tx_bps`),
   KEY `idx_checked` (`checked_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- UPDATE 2026-12-15: grafik 24 jam di tabel sensor device (Device Monitoring > PT ...).
+-- Jalankan sekali kalau tabelnya sudah ada sebelum tanggal ini; data tidak berubah, hanya indeks.
+ALTER TABLE `d_device_interface_traffic`
+  DROP INDEX `idx_interface_checked`,
+  ADD KEY `idx_interface_checked` (`interface_id`, `checked_at`, `rx_bps`, `tx_bps`);

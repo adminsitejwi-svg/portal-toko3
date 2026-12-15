@@ -387,7 +387,17 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('DeviceMonitoring/view/(:num)', 'DeviceMonitoring::view/$1');
     $routes->get('DeviceMonitoring/poll/(:num)', 'DeviceMonitoring::poll/$1');
     $routes->get('DeviceMonitoring/poll-due', 'DeviceMonitoring::pollDue');
+    $routes->get('DeviceMonitoring/sensor/(:num)', 'DeviceMonitoring::sensor/$1'); // tabel sensor device di halaman PT
+    $routes->get('DeviceMonitoring/sensor/(:num)/(:segment)', 'DeviceMonitoring::sensorDetail/$1/$2'); // halaman satu sensor (Overview, Live, 24h, 30d, 365d)
+    $routes->get('DeviceMonitoring/sensor/(:num)/(:segment)/data', 'DeviceMonitoring::sensorData/$1/$2');
+    $routes->get('DeviceMonitoring/sensor-grafik/(:num)', 'DeviceMonitoring::sensorGrafik/$1');
     $routes->post('DeviceMonitoring/test', 'DeviceMonitoring::test');
+    // Halaman per PT (slug di App\Models\DeviceJudulModel::PT): judul & sub judul bertingkat tanpa batas + device-nya
+    $routes->get('DeviceMonitoring/pt/(:segment)', 'DeviceMonitoring::pt/$1');
+    $routes->post('DeviceMonitoring/pt/(:segment)/judul/save', 'DeviceMonitoring::saveJudul/$1');
+    $routes->post('DeviceMonitoring/pt/(:segment)/judul/update', 'DeviceMonitoring::updateJudul/$1');
+    $routes->post('DeviceMonitoring/pt/(:segment)/judul/delete', 'DeviceMonitoring::deleteJudul/$1');
+    $routes->post('DeviceMonitoring/pt/(:segment)/device', 'DeviceMonitoring::tempatkanDevice/$1');
 
     // NetMon ZTE (dropdown NMS JWI Group): ONU & Redaman OLT ZTE, SSH ke OLT menjalankan perintah show (read-only)
     $routes->get('NetmonZte', 'NetmonZte::index');

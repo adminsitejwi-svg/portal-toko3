@@ -394,7 +394,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -557,14 +564,14 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    <a href="<?= site_url('DeviceMonitoring') ?>" class="rfo-btn rfo-btn-gray"><i class="ti ti-arrow-left"></i> Kembali</a>
+                    <a href="<?= site_url($dariPt ? 'DeviceMonitoring/pt/' . $dariPt . (! empty($dv['judul_id']) && $dv['pt'] === $dariPt ? '?judul=' . (int) $dv['judul_id'] : '') : 'DeviceMonitoring') ?>" class="rfo-btn rfo-btn-gray"><i class="ti ti-arrow-left"></i> Kembali</a>
                     <?php if ($M::bisaPoll($dv)) : ?>
                         <a href="<?= site_url('DeviceMonitoring/poll/' . $dv['id']) ?>" onclick="this.innerHTML='<i class=&quot;ti ti-loader&quot;></i> Polling...'" class="rfo-btn rfo-btn-green"><i class="ti ti-refresh"></i> Poll Sekarang</a>
                     <?php endif; ?>
                     <?php if ($isOlt) : ?>
                         <a href="<?= site_url('NetmonZte?id=' . $dv['id']) ?>" class="rfo-btn rfo-btn-gray"><i class="ti ti-router"></i> ONU &amp; Redaman (NetMon ZTE)</a>
                     <?php endif; ?>
-                    <a href="<?= site_url('DeviceMonitoring/edit/' . $dv['id']) ?>" class="rfo-btn rfo-btn-blue"><i class="ti ti-pencil"></i> Edit</a>
+                    <a href="<?= site_url('DeviceMonitoring/edit/' . $dv['id'] . ($dariPt ? '?pt=' . $dariPt : '')) ?>" class="rfo-btn rfo-btn-blue"><i class="ti ti-pencil"></i> Edit</a>
                 </div>
             </div>
 
@@ -620,6 +627,8 @@
                         <dt>Vendor</dt><dd><?= esc($dv['vendor']) ?></dd>
                         <dt>Model</dt><dd><?= $isi($dv['model']) ?></dd>
                         <dt>Device Group</dt><dd><?= esc($dv['device_group']) ?></dd>
+                        <dt>PT</dt><dd><?= $isi($namaPt) ?></dd>
+                        <dt>Judul / Sub Judul</dt><dd><?= $isi($jalur) ?></dd>
                         <dt>Location</dt><dd><?= $isi($dv['lokasi']) ?></dd>
                         <dt>Description</dt><dd><?= $isi($dv['deskripsi']) ?></dd>
                     </dl>

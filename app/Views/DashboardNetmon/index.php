@@ -398,7 +398,14 @@
                     </a>
                     <ul class="submenu bg-black/20">
                         <li><a href="<?= site_url('DashboardNetmon') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] text-white font-semibold">Dashboard Netmon</a></li>
-                        <li><a href="<?= site_url('DeviceMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Device Monitoring</a></li>
+                        <li class="hasmenu ra-nested" data-ra-menu="device monitoring">
+                            <a href="#" onclick="toggleSub(this);return false;" data-ra-icon="ti-device-desktop-analytics" class="ra-nested-toggle flex items-center pl-[52px] pr-6 py-2 text-[13px] hover:text-white"><span class="flex-1">Device Monitoring</span><i data-feather="chevron-right" class="arrow w-4 h-4"></i></a>
+                            <ul class="submenu bg-black/20">
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/juragan-wifi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Juragan Wifi Indonesia</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/genezis-mitra-technology') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Genezis Mitra Technology</a></li>
+                                <li><a href="<?= site_url('DeviceMonitoring/pt/norlec-telekomunikasi-indonesia') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">PT Norlec Telekomunikasi Indonesia</a></li>
+                            </ul>
+                        </li>
                         <li><a href="<?= site_url('TrafficMonitoring') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Traffic Monitoring</a></li>
                         <li><a href="<?= site_url('Nms') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">NMS Management</a></li>
                         <li><a href="<?= site_url('Alert') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Alert</a></li>
@@ -625,15 +632,16 @@
         .dn-meter { height: 7px; border-radius: 4px; background: var(--rf-border); overflow: hidden; margin: 8px 0; }
         .dn-meter span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #16a34a); transition: width .4s ease; }
         .dn-grafik { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; }
-        /* panel grafik gelap di mode terang & gelap, sama dengan halaman NMS */
-        .dn-gelap { background: #181b1f; border: 1px solid #2c3036; border-radius: 6px; padding: 18px 20px; min-width: 0; display: flex; flex-direction: column; }
+        /* panel grafik gaya PRTG, warnanya dari nms-grafik.js (ikut tema) */
+        .dn-gelap { background: var(--gfx-panel); border: 1px solid var(--gfx-garis); border-radius: 6px; padding: 18px 20px; min-width: 0; display: flex; flex-direction: column; }
         .dn-gelap-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-        .dn-gelap h3 { font-size: 15px; font-weight: 700; color: #e3e5e8; display: flex; align-items: center; gap: 8px; }
-        .dn-gelap p { font-size: 12.5px; color: #a5abb5; margin-top: 2px; }
-        .dn-select { height: 38px; max-width: 100%; width: 260px; border: 1px solid #3a3f47 !important; border-radius: 8px; padding: 0 12px; font-size: 13px; font-weight: 600; color: #e3e5e8 !important; background-color: #22252b !important; outline: none; cursor: pointer; color-scheme: dark; }
-        .dn-select:focus { border-color: #6ed0e0 !important; }
+        .dn-gelap h3 { font-size: 15px; font-weight: 700; color: var(--gfx-teks); display: flex; align-items: center; gap: 8px; }
+        .dn-gelap p { font-size: 12.5px; color: var(--gfx-redup); margin-top: 2px; }
+        .dn-select { height: 38px; max-width: 100%; width: 260px; border: 1px solid var(--gfx-garis) !important; border-radius: 8px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--gfx-teks) !important; background-color: var(--gfx-panel) !important; outline: none; cursor: pointer; }
+        .dark .dn-select { color-scheme: dark; }
+        .dn-select:focus { border-color: var(--gfx-utama) !important; }
         .dn-chart { position: relative; flex: 1 1 340px; min-height: 340px; }
-        .dn-chart-kosong { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: #a5abb5; font-size: 14px; text-align: center; }
+        .dn-chart-kosong { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--gfx-redup); font-size: 14px; text-align: center; }
         .dn-chart-kosong[hidden] { display: none; }
         .dn-pie { min-width: 0; }
         .dn-rose { height: 350px; margin-top: 10px; }
@@ -681,9 +689,9 @@
             };
 
             const chart = window.NmsGrafik ? NmsGrafik.buat($('cPerforma'), [], [
-                { label: 'CPU Usage (%)', borderColor: NmsGrafik.WARNA.hijau },
-                { label: 'RAM Usage (%)', borderColor: NmsGrafik.WARNA.ungu }
-            ], fmtPersen, { maks: 100 }) : null;
+                { label: 'CPU Usage (%)', borderColor: NmsGrafik.WARNA.utama, area: true },
+                { label: 'RAM Usage (%)', borderColor: NmsGrafik.WARNA.rx }
+            ], fmtPersen, { maks: 100, satuan: '%' }) : null;
 
             function tampil() {
                 const j = D.jumlah;
@@ -703,10 +711,7 @@
                     '<option value="' + p.id + '"' + (p.id === D.device ? ' selected' : '') + '>' + esc(p.nama) + '</option>').join('');
 
                 if (chart) {
-                    chart.data.labels = D.performa.label;
-                    chart.data.datasets[0].data = D.performa.cpu;
-                    chart.data.datasets[1].data = D.performa.ram;
-                    chart.update('none');
+                    NmsGrafik.isi(chart, D.performa.label, [D.performa.cpu, D.performa.ram], D.performa.down);
                 }
                 $('cPerformaKosong').hidden = D.performa.label.length > 0;
 
