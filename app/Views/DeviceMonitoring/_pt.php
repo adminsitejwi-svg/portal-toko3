@@ -270,6 +270,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
 
     .ip-card-list {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 8px;
     }
 
@@ -641,6 +642,50 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
     .dj-daftar small {
         display: block;
         opacity: .75;
+    }
+
+    /* ===== layar HP ===== */
+    @media (max-width: 640px) {
+        .ipam-panel {
+            padding: 16px 14px;
+        }
+
+        #alatTabel,
+        #alatTabel>.relative:first-child,
+        #cariDevice {
+            width: 100%;
+        }
+
+        /* nama & jumlah di baris atas, tombol aksi di baris bawah */
+        .ip-card-row {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .ip-card-nama {
+            flex: 1 1 100%;
+            flex-wrap: wrap;
+        }
+
+        .ip-card-nama b {
+            max-width: calc(100% - 28px);
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        .ip-card-aksi {
+            flex: 1 1 100%;
+            justify-content: flex-end;
+            gap: 6px;
+            padding-top: 6px;
+            border-top: 1px solid var(--rf-border);
+        }
+
+        .ip-card-aksi button {
+            width: 38px;
+            height: 36px;
+            font-size: 18px;
+        }
     }
 </style>
 

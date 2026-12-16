@@ -1743,3 +1743,10 @@ html.ra-sb-dark .ra-logo.ra-logo-full img {
 html body .swal2-container {
     z-index: 2147483000 !important;
 }
+
+/* ---------- Sidebar tertutup di HP/tablet: bayangannya tidak ikut terlihat di tepi kiri ---------- */
+@media (max-width: 1024px) {
+    html #sidebar.pc-sidebar:not(.mobile-open) {
+        box-shadow: none;
+    }
+}
