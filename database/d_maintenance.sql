@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS `d_maintenance` (
   `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
   `report_id` int(11) unsigned NOT NULL,
   `asal_id` int(11) unsigned DEFAULT NULL,
-  `grup` enum('RETAIL','CORPORATE','RNET GROUP','BACKBONE') NOT NULL,
+  `grup` enum('RETAIL','CORPORATE','RNET GROUP','BACKBONE','GMT GROUP') NOT NULL,
   `site` varchar(255) NOT NULL,
   `schedule` date NOT NULL,
   `status` enum('Planned','On Progress','Done','Pending') NOT NULL,

@@ -37,7 +37,7 @@ class GangguanModel extends BaseModel
     // Nonaktifkan updated_at
     protected $updatedField  = '';
 
-    public const GRUP     = ['RETAIL', 'CORPORATE', 'RNET GROUP', 'BACKBONE'];
+    public const GRUP     = ['RETAIL', 'CORPORATE', 'RNET GROUP', 'BACKBONE', 'GMT GROUP'];
     public const STATUS   = ['Resolved', 'On Progress', 'Monitoring', 'Down', 'Pending'];
     public const PRIORITY = ['High', 'Medium', 'Low'];
 }
