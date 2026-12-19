@@ -512,20 +512,14 @@
                 <!-- PENGATURAN -->
                 <div class="rfo-panel mb-6 sw-atur">
                     <div class="sw-baris">
-                        <?php
-                        $daftarDevice = [];
-                        foreach ($interface as $i) {
-                            $daftarDevice[$i['device']] ??= $i['hostname'] . ' (' . $i['ip'] . ')';
-                        }
-                        ?>
                         <label class="rfo-field">
                             <i class="ti ti-router" style="color:#2f6bff"></i>
-                            <select id="swDevice" class="sw-select sw-device" title="Pilih Device" <?= $daftarDevice ? '' : 'disabled' ?>>
-                                <?php if (! $daftarDevice) : ?>
+                            <select id="swDevice" class="sw-select sw-device" title="Pilih Device" <?= $device ? '' : 'disabled' ?>>
+                                <?php if (! $device) : ?>
                                     <option value="">Belum ada device</option>
                                 <?php endif; ?>
-                                <?php foreach ($daftarDevice as $idDevice => $namaDevice) : ?>
-                                    <option value="<?= (int) $idDevice ?>"><?= esc($namaDevice) ?></option>
+                                <?php foreach ($device as $d) : ?>
+                                    <option value="<?= (int) $d['id'] ?>"><?= esc($d['hostname'] . ' (' . $d['ip_address'] . ')') ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </label>
@@ -638,7 +632,9 @@
         (function() {
             const URL_DATA = '<?= site_url('Screen/data') ?>';
             const URL_DETIK = '<?= site_url('Screen/detik') ?>';
-            const INTERFACE = <?= json_encode($interface, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+            const ADA_DEVICE = <?= $device ? 'true' : 'false' ?>;
+            const INTERFACE = new Map();  // id -> data interface yang sudah diambil
+            const PER_DEVICE = new Map(); // device -> daftar interface (diambil saat device dipilih, bukan semua sekaligus)
             const KAPASITAS = { '1x1': 1, '2x2': 4, '2x3': 6, '3x3': 9, '4x4': 16 };
             const KEY = 'portal_screen_layout';
             const KEY_JAM = 'portal_screen_jam'; // rentang terakhir, tetap saat halaman dimuat ulang
@@ -654,7 +650,7 @@
 
             const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[c]);
             const maks = () => KAPASITAS[selLayout.value] || 4;
-            const info = id => INTERFACE.find(i => i.id === id);
+            const info = id => INTERFACE.get(id);
             const pesan = (icon, title, text) => Swal.fire({ icon, title, text, confirmButtonColor: '#2f6bff' });
 
             function formatBps(v) {
@@ -758,10 +754,37 @@
                 return { sinkron: sinkron };
             }
 
+            async function ambilInterface(isi) {
+                const r = await fetch(URL_DATA + '?' + new URLSearchParams(isi), {
+                    cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                });
+                const res = await r.json();
+                if (!r.ok || !res.ok) throw new Error(res.pesan || 'HTTP ' + r.status);
+                res.interface.forEach(i => INTERFACE.set(i.id, i));
+                return res.interface;
+            }
+
+            // ganti device: ambil daftar interface-nya (sekali per device selama halaman terbuka)
+            async function muatDevice() {
+                const dev = parseInt(selDev.value, 10) || 0;
+                if (dev && !PER_DEVICE.has(dev)) {
+                    selIf.innerHTML = '<option value="">Memuat interface...</option>';
+                    selIf.disabled = true;
+                    try {
+                        PER_DEVICE.set(dev, await ambilInterface({ device: dev }));
+                    } catch (e) {
+                        if (dev === parseInt(selDev.value, 10)) selIf.innerHTML = '<option value="">Gagal memuat interface</option>';
+                        return;
+                    }
+                }
+                if (dev === (parseInt(selDev.value, 10) || 0)) isiInterface();
+            }
+
             // dropdown Interface hanya berisi interface milik device terpilih (seperti halaman Traffic Monitoring)
             function isiInterface() {
                 const dev = parseInt(selDev.value, 10) || 0, lama = parseInt(selIf.value, 10) || 0;
-                const daftar = INTERFACE.filter(i => i.device === dev);
+                if (dev && !PER_DEVICE.has(dev)) return; // masih dimuat
+                const daftar = PER_DEVICE.get(dev) || [];
                 selIf.innerHTML = daftar.length
                     ? daftar.map(i => '<option value="' + i.id + '"' + (i.id === lama ? ' selected' : '') + '>' + esc(i.nama + (i.alias ? ' (' + i.alias + ')' : '')) + (pilih.includes(i.id) ? ' ✓' : '') + '</option>').join('')
                     : '<option value="">Belum ada interface</option>';
@@ -769,7 +792,7 @@
             }
             selDev.addEventListener('change', () => {
                 try { localStorage.setItem(KEY_DEVICE, selDev.value); } catch (e) { }
-                isiInterface();
+                muatDevice();
             });
 
             function terapkanLayout() {
@@ -780,7 +803,7 @@
 
             function tampilKosong() {
                 if (pilih.length) return;
-                grid.innerHTML = '<div class="sw-kosong"><i class="ti ti-chart-area-line"></i> ' + (INTERFACE.length
+                grid.innerHTML = '<div class="sw-kosong"><i class="ti ti-chart-area-line"></i> ' + (ADA_DEVICE
                     ? 'Belum ada grafik. Pilih perangkat dan interface, lalu klik Add Graph.'
                     : 'Belum ada interface. Tambahkan device di Device Monitoring lalu tunggu polling.') + '</div>';
             }
@@ -950,13 +973,19 @@
                 const dv = localStorage.getItem(KEY_DEVICE);
                 if (dv && [...selDev.options].some(o => o.value === dv)) selDev.value = dv;
             } catch (e) { }
-            isiInterface();
+            muatDevice();
             cariSelect(selDev, 'Cari hostname / IP...');
             cariSelect(selIf, 'Cari interface / alias...');
             terapkanLayout();
-            (simpan && Array.isArray(simpan.ids) ? simpan.ids : []).forEach(id => tambah(Number(id)));
-            tampilKosong();
-            aturRentang();
+            const idSimpan = (simpan && Array.isArray(simpan.ids) ? simpan.ids : []).map(Number).filter(id => id > 0);
+            (idSimpan.length ? ambilInterface({ ids: idSimpan.join(','), daftar: 1 }) : Promise.resolve()).then(() => {
+                idSimpan.forEach(tambah);
+            }).catch(() => {
+                pesan('error', 'Gagal', 'Layout tersimpan gagal dimuat. Muat ulang halaman ini.');
+            }).finally(() => {
+                tampilKosong();
+                aturRentang();
+            });
             setInterval(() => muat(true), 60000); // tetap jalan di fullscreen layar NOC
         })();
     </script>

@@ -2,13 +2,16 @@
 
 namespace App\Controllers;
 
+use App\Libraries\NmsDetik;
+use App\Models\DeviceMonitoringModel;
+use App\Models\DeviceTrafficModel;
 use CodeIgniter\Controller;
 use CodeIgniter\HTTP\ResponseInterface;
 use Config\Database;
 
 /**
- * API hanya-baca untuk Management NOC, yang mengambil Data Rak DC, Device Monitoring, NetMon ZTE, dan Data Topologi
- * secara berkala. Tanpa login, jadi setiap permintaan harus membawa header X-Sinkron-Kunci yang sama dengan
+ * API hanya-baca untuk Management NOC, yang mengambil Data Rak DC, Data Center & Interkoneksi, Device Monitoring, NetMon ZTE,
+ * dan Data Topologi secara berkala. Tanpa login, jadi setiap permintaan harus membawa header X-Sinkron-Kunci yang sama dengan
  * sinkron.kunci di .env (minimal 32 karakter). Kunci kosong = API mati (404).
  *
  * Community SNMP dan akun SSH OLT tidak pernah dikirim.
@@ -21,12 +24,14 @@ class SinkronApi extends Controller
 
     /** nama di API => [tabel, kolom yang tidak dikirim] */
     private const UTAMA = [
-        'dc'        => ['md_data_center_dc', []],
-        'rak'       => ['md_data_rak', []],
-        'perangkat' => ['md_data_perangkat', []],
-        'judul'     => ['md_device_judul', []],
-        'device'    => ['d_device_monitoring', ['snmp_community', 'favorit']],
-        'olt_sync'  => ['d_olt_sync', []],
+        'dc'           => ['md_data_center_dc', []],
+        'rak'          => ['md_data_rak', []],
+        'perangkat'    => ['md_data_perangkat', []],
+        'lokasi_dc'    => ['md_data_center', []],
+        'interkoneksi' => ['d_interkoneksi', []],
+        'judul'        => ['md_device_judul', []],
+        'device'       => ['d_device_monitoring', ['snmp_community', 'favorit']],
+        'olt_sync'     => ['d_olt_sync', []],
     ];
 
     /** Riwayat yang hanya bertambah: nama di API => [tabel, kolom waktu, kolom] */
@@ -58,6 +63,8 @@ class SinkronApi extends Controller
             'rekap'           => $this->rekap(),
             'topologi'        => $this->topologi((int) $id),
             'topologi-gambar' => $this->gambar((int) $id),
+            'interkoneksi-dokumen' => $this->dokumen((int) $id),
+            'trafik-detik'    => $this->trafikDetik((int) $id),
             default           => $this->response->setStatusCode(404)->setBody('Not Found'),
         };
     }
@@ -68,7 +75,14 @@ class SinkronApi extends Controller
         $hasil = [];
         foreach (self::UTAMA as $nama => [$tabel, $buang]) {
             $kolom = $this->kolom($tabel, null, $buang);
-            $hasil[$nama] = $this->bungkus($kolom, $kolom ? db_connect()->table($tabel)->select($kolom)->orderBy($kolom[0])->get()->getResultArray() : []);
+            $baris = $kolom ? db_connect()->table($tabel)->select($kolom)->orderBy($kolom[0])->get()->getResultArray() : [];
+            // Dokumen yang berkasnya sudah tidak ada di server dikirim sebagai kosong.
+            if ($nama === 'interkoneksi' && in_array('file_dokumen', $kolom ?? [], true)) {
+                foreach ($baris as $i => $b) {
+                    $baris[$i]['file_dokumen'] = $this->berkasDokumen($b['file_dokumen']) === null ? null : $b['file_dokumen'];
+                }
+            }
+            $hasil[$nama] = $this->bungkus($kolom, $baris);
         }
 
         $kolom = $this->kolom('d_topologi', ['id', 'nama', 'keterangan', 'created_by', 'updated_by', 'created_at', 'updated_at']);
@@ -145,8 +159,35 @@ class SinkronApi extends Controller
 
     private function gambar(int $id): ResponseInterface
     {
-        $baris  = $this->kolom('d_topologi') ? db_connect()->table('d_topologi')->select('gambar')->where('id', $id)->get()->getRowArray() : null;
-        $berkas = $this->berkas($baris['gambar'] ?? null);
+        $baris = $this->kolom('d_topologi') ? db_connect()->table('d_topologi')->select('gambar')->where('id', $id)->get()->getRowArray() : null;
+
+        return $this->kirimBerkas($this->berkas($baris['gambar'] ?? null));
+    }
+
+    private function dokumen(int $id): ResponseInterface
+    {
+        $baris = $this->kolom('d_interkoneksi') ? db_connect()->table('d_interkoneksi')->select('file_dokumen')->where('id', $id)->get()->getRowArray() : null;
+
+        return $this->kirimBerkas($this->berkasDokumen($baris['file_dokumen'] ?? null));
+    }
+
+    /** Traffic satu interface per detik, sama dengan TrafficMonitoring/detik/{id}: ?sejak=ms. Perangkatnya dibaca dari server ini. */
+    private function trafikDetik(int $id): ResponseInterface
+    {
+        date_default_timezone_set('Asia/Jakarta');
+        $i = DeviceTrafficModel::siap() ? (new DeviceTrafficModel())->find($id) : null;
+        $d = $i ? (new DeviceMonitoringModel())->find((int) $i['device_id']) : null;
+        if (! $d) {
+            return $this->response->setStatusCode(404)->setBody('Not Found');
+        }
+
+        return $this->kirim(NmsDetik::ambil($d, $i, false, max(0, (int) $this->request->getGet('sejak'))));
+    }
+
+    // ---------------------------------------------------------------
+
+    private function kirimBerkas(?string $berkas): ResponseInterface
+    {
         if ($berkas === null) {
             return $this->response->setStatusCode(404)->setBody('Not Found');
         }
@@ -154,7 +195,14 @@ class SinkronApi extends Controller
         return $this->response->setHeader('Cache-Control', 'no-store')->setContentType('application/octet-stream')->setBody(file_get_contents($berkas));
     }
 
-    // ---------------------------------------------------------------
+    /** Hanya berkas di folder dokumen interkoneksi. */
+    private function berkasDokumen(?string $nama): ?string
+    {
+        $nama = (string) $nama;
+        $path = WRITEPATH . 'uploads/interkoneksi/' . $nama;
+
+        return $nama !== '' && $nama === basename($nama) && is_file($path) ? $path : null;
+    }
 
     /** Hanya berkas di folder gambar topologi. */
     private function berkas(?string $path): ?string
