@@ -51,6 +51,10 @@ $routes->post('telegram-webhook/(:segment)', 'TelegramWebhook::handle/$1');
 // Boleh dihapus lagi setelah dipakai sekali.
 $routes->get('telegram-webhook-setup/(:segment)', 'TelegramWebhook::setup/$1');
 
+// API hanya-baca untuk Management NOC. Wajib membawa kunci rahasia (sinkron.kunci di .env), lihat App\Controllers\SinkronApi
+$routes->get('sinkron-data/(:segment)', 'SinkronApi::index/$1');
+$routes->get('sinkron-data/(:segment)/(:num)', 'SinkronApi::index/$1/$2');
+
 
 
 
