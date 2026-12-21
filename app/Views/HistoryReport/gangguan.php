@@ -391,6 +391,15 @@
             margin-left: 2px;
         }
 
+        /* ===== Form Tambah / Edit / Duplikat selalu di depan pop up View (z 1100) ===== */
+        #gangguanModal,
+        #followUpModal,
+        #pengirimanModal,
+        #maintenanceModal,
+        #aktivasiModal,
+        #catatanModal {
+            z-index: 1110;
+        }
     </style>
     <link rel="stylesheet" href="<?= base_url('assets/theme/rfo.css') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/rfo.css') ?: '1' ?>">
     <script src="<?= base_url('assets/theme/rfo.js') ?>?v=<?= @filemtime(FCPATH . 'assets/theme/rfo.js') ?: '1' ?>" defer></script>
@@ -1529,12 +1538,16 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="catatanModalTitle">Tambah Catatan</h3>
-                <button type="button" onclick="closeModal('catatanModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-tombol-duplikat onclick="duplikatDariForm(FORM_CATATAN)" title="Buat data baru dari isian form ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('catatanModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
 
             <form action="<?= site_url('HistoryReport/catatan/save') ?>" method="POST" id="catatanForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="_form" value="catatan">
+                <div data-info-duplikat class="hidden mb-4 px-4 py-3 rounded-lg text-sm bg-green-50 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-700"></div>
                 <input type="hidden" name="id" id="c_id">
                 <input type="hidden" name="report_id" value="<?= esc($report['id']) ?>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1599,12 +1612,16 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="maintenanceModalTitle">Tambah Maintenance</h3>
-                <button type="button" onclick="closeModal('maintenanceModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-tombol-duplikat onclick="duplikatDariForm(FORM_MAINTENANCE)" title="Buat data baru dari isian form ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('maintenanceModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
 
             <form action="<?= site_url('HistoryReport/maintenance/save') ?>" method="POST" id="maintenanceForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="_form" value="maintenance">
+                <div data-info-duplikat class="hidden mb-4 px-4 py-3 rounded-lg text-sm bg-green-50 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-700"></div>
                 <input type="hidden" name="id" id="m_id">
                 <input type="hidden" name="report_id" value="<?= esc($report['id']) ?>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1660,12 +1677,16 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="pengirimanModalTitle">Tambah Pengiriman</h3>
-                <button type="button" onclick="closeModal('pengirimanModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-tombol-duplikat onclick="duplikatDariForm(FORM_PENGIRIMAN)" title="Buat data baru dari isian form ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('pengirimanModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
 
             <form action="<?= site_url('HistoryReport/pengiriman/save') ?>" method="POST" id="pengirimanForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="_form" value="pengiriman">
+                <div data-info-duplikat class="hidden mb-4 px-4 py-3 rounded-lg text-sm bg-green-50 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-700"></div>
                 <input type="hidden" name="id" id="p_id">
                 <input type="hidden" name="report_id" value="<?= esc($report['id']) ?>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1721,12 +1742,16 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="gangguanModalTitle">Tambah Gangguan</h3>
-                <button type="button" onclick="closeModal('gangguanModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-tombol-duplikat onclick="duplikatDariForm(FORM_GANGGUAN)" title="Buat data baru dari isian form ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('gangguanModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
 
             <form action="<?= site_url('HistoryReport/gangguan/save') ?>" method="POST" id="gangguanForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="_form" value="gangguan">
+                <div data-info-duplikat class="hidden mb-4 px-4 py-3 rounded-lg text-sm bg-green-50 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-700"></div>
                 <input type="hidden" name="id" id="g_id">
                 <input type="hidden" name="report_id" value="<?= esc($report['id']) ?>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1799,12 +1824,16 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="followUpModalTitle">Tambah Follow Up</h3>
-                <button type="button" onclick="closeModal('followUpModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-tombol-duplikat onclick="duplikatDariForm(FORM_FOLLOW_UP)" title="Buat data baru dari isian form ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('followUpModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
 
             <form action="<?= site_url('HistoryReport/followup/save') ?>" method="POST" id="followUpForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="_form" value="followup">
+                <div data-info-duplikat class="hidden mb-4 px-4 py-3 rounded-lg text-sm bg-green-50 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-700"></div>
                 <input type="hidden" name="id" id="f_id">
                 <input type="hidden" name="report_id" value="<?= esc($report['id']) ?>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1860,12 +1889,16 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="aktivasiModalTitle">Tambah Aktivasi</h3>
-                <button type="button" onclick="closeModal('aktivasiModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" data-tombol-duplikat onclick="duplikatDariForm(FORM_AKTIVASI)" title="Buat data baru dari isian form ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('aktivasiModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
 
             <form action="<?= site_url('HistoryReport/aktivasi/save') ?>" method="POST" id="aktivasiForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="_form" value="aktivasi">
+                <div data-info-duplikat class="hidden mb-4 px-4 py-3 rounded-lg text-sm bg-green-50 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-700"></div>
                 <input type="hidden" name="id" id="a_id">
                 <input type="hidden" name="report_id" value="<?= esc($report['id']) ?>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1911,10 +1944,13 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="viewModalTitle">View</h3>
-                <button type="button" onclick="closeModal('viewModal')"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="duplikatDariView()" title="Buat data baru dari data ini" class="px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg flex items-center gap-2"><i class="ti ti-copy-plus"></i> Duplikat</button>
+                    <button type="button" onclick="closeModal('viewModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
+                </div>
             </div>
             <dl id="viewModalBody" class="space-y-3"></dl>
-            <div class="flex justify-end mt-6">
+            <div class="flex justify-end gap-3 mt-6">
                 <button type="button" onclick="closeModal('viewModal')" class="px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg">Tutup</button>
             </div>
         </div>
@@ -1928,7 +1964,7 @@
                     <h3 class="text-xl font-bold" id="tk_label"></h3>
                     <div class="text-sm text-gray-500 mt-1" id="tk_info"></div>
                 </div>
-                <button type="button" onclick="closeModal('teksModal')"><i class="ti ti-x text-2xl"></i></button>
+                <button type="button" onclick="closeModal('teksModal')" title="Tutup" aria-label="Tutup" class="w-8 h-8 shrink-0 flex items-center justify-center bg-red-600 hover:bg-red-700 text-white rounded-lg"><i class="ti ti-x text-lg"></i></button>
             </div>
             <div class="text-sm leading-relaxed whitespace-pre-line break-words" id="tk_text"></div>
             <div class="flex justify-end mt-6">
@@ -2042,7 +2078,13 @@
             },
         };
 
+        let viewAktif = null; // data yang sedang dilihat, dipakai tombol Duplikat di pop up View
+
         function openViewModal(jenis, d) {
+            viewAktif = {
+                jenis,
+                d
+            };
             const cfg = VIEW_FIELDS[jenis];
             document.getElementById('viewModalTitle').textContent = 'View ' + cfg.label;
             const body = document.getElementById('viewModalBody');
@@ -2076,19 +2118,93 @@
 
             ['id', ...cfg.fields].forEach(k => document.getElementById(cfg.prefix + k).value = d[k] || '');
             if (cfg.fill) cfg.fill(d, isEdit);
+            cfg.awal = JSON.stringify(bacaForm(cfg)); // pembanding: form Edit sudah diubah atau belum
+            setModeDuplikat(cfg, false);
 
             document.getElementById(cfg.modal).classList.remove('hidden');
         }
 
-        // Duplikat: buka form tambah berisi data baris ini (tanpa id, jadi tersimpan sebagai data baru)
-        function duplikatData(cfg, d) {
+        // ====== DUPLIKAT ======
+        // Form duplikat = form tambah yang sudah terisi (tanpa id, jadi tersimpan sebagai data baru).
+        // Dibuka dari baris tabel, pop up View, atau form Tambah / Edit. Bila dari form Tambah / Edit,
+        // isian form asal disimpan di formAsal dan dibuka lagi setelah duplikat dibatalkan / disimpan.
+        let modeDuplikat = false;
+        let formAsal = null;
+        const KUNCI_DUPLIKAT = 'shiftHandover.duplikat.<?= (int) $report['id'] ?>';
+
+        function bacaForm(cfg) {
+            const d = {};
+            ['id', ...cfg.fields].forEach(k => d[k] = document.getElementById(cfg.prefix + k).value);
+            if (cfg.baca) cfg.baca(d);
+            return d;
+        }
+
+        function setModeDuplikat(cfg, aktif, asal = null) {
+            modeDuplikat = aktif;
+            formAsal = asal;
+            const f = document.getElementById(cfg.form);
+            document.getElementById(cfg.modal).querySelector('[data-tombol-duplikat]').classList.toggle('hidden', aktif);
+            const info = f.querySelector('[data-info-duplikat]');
+            info.classList.toggle('hidden', !aktif);
+            if (!aktif) return;
+            document.getElementById(cfg.title).textContent = 'Duplikat ' + cfg.label;
+            info.textContent = 'Data ini akan disimpan sebagai data baru.' +
+                (asal ? ' Form ' + (asal.d.id ? 'Edit' : 'Tambah') + ' sebelumnya ' +
+                    (asal.berubah ? 'dibuka lagi setelah ini, isiannya tidak hilang.' : 'dibuka lagi jika dibatalkan.') : '');
+        }
+
+        function duplikatData(cfg, d, asal = null) {
             const salinan = Object.assign({}, d);
             delete salinan.id;
             openFormModal(cfg, salinan);
-            document.getElementById(cfg.title).textContent = 'Duplikat ' + cfg.label;
+            setModeDuplikat(cfg, true, asal);
+            animasiMuncul(cfg);
+        }
+
+        function duplikatDariView() {
+            if (viewAktif) duplikatData(FORM_PER_JENIS[viewAktif.jenis], viewAktif.d);
+        }
+
+        function duplikatDariForm(cfg) {
+            const d = bacaForm(cfg);
+            const terisi = cfg.fields.some(k => k !== cfg.bawaan && d[k].trim() !== '') || (d.poin || []).some(p => p.trim() !== '');
+            if (!terisi) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Form Masih Kosong',
+                    text: 'Isi data terlebih dahulu sebelum diduplikat.',
+                    confirmButtonColor: '#185a82'
+                });
+                return;
+            }
+            duplikatData(cfg, d, {
+                d,
+                awal: cfg.awal,
+                berubah: !d.id || JSON.stringify(d) !== cfg.awal // form Tambah selalu dianggap belum tersimpan
+            });
+        }
+
+        function bukaFormAsal(cfg, asal) {
+            openFormModal(cfg, asal.d);
+            cfg.awal = asal.awal;
+            animasiMuncul(cfg);
+        }
+
+        // Pop up yang sama dipakai ulang: putar lagi animasi munculnya & kembali ke atas
+        function animasiMuncul(cfg) {
+            const kotak = document.getElementById(cfg.modal).firstElementChild;
+            kotak.style.animation = 'none';
+            void kotak.offsetWidth;
+            kotak.style.animation = '';
+            kotak.scrollTop = 0;
         }
 
         function closeModal(id) {
+            // batal dari form duplikat: kembali ke form Tambah / Edit asalnya
+            if (formAsal) {
+                const cfg = Object.values(FORM_PER_JENIS).find(c => c.modal === id);
+                if (cfg) return bukaFormAsal(cfg, formAsal);
+            }
             document.getElementById(id).classList.add('hidden');
         }
 
@@ -2232,13 +2348,24 @@
                 document.getElementById('c_list').innerHTML = '';
                 (poin.length ? poin : ['']).forEach(p => addCatatanRow(p));
             },
+            bawaan: 'status', // sudah terisi "Open" sejak form dibuka
+            baca: d => d.poin = [...document.querySelectorAll('#c_list textarea')].map(t => t.value),
             // minimal satu poin catatan terisi
             check: () => [...document.querySelectorAll('#c_list textarea')].some(t => t.value.trim() !== ''),
         };
         const openCatatanModal = d => openFormModal(FORM_CATATAN, d);
 
+        const FORM_PER_JENIS = {
+            gangguan: FORM_GANGGUAN,
+            followup: FORM_FOLLOW_UP,
+            pengiriman: FORM_PENGIRIMAN,
+            maintenance: FORM_MAINTENANCE,
+            aktivasi: FORM_AKTIVASI,
+            catatan: FORM_CATATAN,
+        };
+
         // ====== VALIDASI SEBELUM SUBMIT ======
-        [FORM_GANGGUAN, FORM_FOLLOW_UP, FORM_PENGIRIMAN, FORM_MAINTENANCE, FORM_AKTIVASI, FORM_CATATAN].forEach(cfg => {
+        Object.entries(FORM_PER_JENIS).forEach(([jenis, cfg]) => {
             document.getElementById(cfg.form).addEventListener('submit', function(e) {
                 const kosong = cfg.wajib.some(k => document.getElementById(cfg.prefix + k).value.trim() === '') ||
                     (cfg.check && !cfg.check());
@@ -2252,6 +2379,12 @@
                     });
                     return false;
                 }
+                // halaman dimuat ulang setelah simpan: titipkan isian form asal agar bisa dibuka lagi
+                sessionStorage.removeItem(KUNCI_DUPLIKAT);
+                if (modeDuplikat) sessionStorage.setItem(KUNCI_DUPLIKAT, JSON.stringify({
+                    jenis,
+                    asal: formAsal
+                }));
             });
         });
 
@@ -2276,6 +2409,19 @@
         <?php elseif ($oldForm === 'catatan') : ?>
             openCatatanModal(<?= json_encode($oldData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
         <?php endif; ?>
+
+        // Lanjutan form duplikat setelah halaman dimuat ulang
+        (function() {
+            const titipan = JSON.parse(sessionStorage.getItem(KUNCI_DUPLIKAT) || 'null');
+            sessionStorage.removeItem(KUNCI_DUPLIKAT);
+            const gagal = <?= json_encode($oldForm ?: null, JSON_HEX_TAG) ?>;
+            const berhasil = <?= session()->getFlashdata('success') ? 'true' : 'false' ?>;
+            if (gagal && FORM_PER_JENIS[gagal]) FORM_PER_JENIS[gagal].awal = null; // isian ini belum tersimpan
+            if (!titipan) return;
+            const cfg = FORM_PER_JENIS[titipan.jenis];
+            if (gagal === titipan.jenis) setModeDuplikat(cfg, true, titipan.asal); // ditolak server: tetap form duplikat
+            else if (berhasil && titipan.asal && titipan.asal.berubah) bukaFormAsal(cfg, titipan.asal);
+        })();
     </script>
 
     <script>
