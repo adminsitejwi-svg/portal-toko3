@@ -6,6 +6,11 @@ use App\Models\BaseModel;
 
 class MaintenanceReportModel extends BaseModel
 {
+    use StatusBerantaiTrait;
+
+    // Kolom yang ikut disamakan ke data asalnya (hasil duplikat) saat salinannya diubah
+    protected array $kolomBerantai = ['status', 'waktu_resolved'];
+
     protected $table            = 'd_maintenance_report';
     protected $primaryKey       = 'id';
 
@@ -25,6 +30,7 @@ class MaintenanceReportModel extends BaseModel
         'action',
         'status',
         'waktu_resolved',
+        'asal_id',
         'created_at'
     ];
 

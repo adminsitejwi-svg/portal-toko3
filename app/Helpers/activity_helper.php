@@ -141,6 +141,7 @@ if (! function_exists('activity_label_action')) {
                 'd_vendor'             => 'Data Vendor',
                 'md_netmon'            => 'NetMon',
                 'd_topologi'           => 'Data Topologi',
+                'd_wiki'               => 'Wiki NOC',
                 'md_vlan'              => 'Data VLAN',
                 'md_vlan_perangkat'    => 'Data VLAN - Mapping Perangkat',
                 'd_router'             => 'Data Router',

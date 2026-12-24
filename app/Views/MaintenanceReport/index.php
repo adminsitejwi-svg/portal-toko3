@@ -23,6 +23,7 @@
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
@@ -661,6 +662,13 @@
                                                     class="btn btn-sm btn-info" title="View">
                                                     <i class="ti ti-eye"></i> <span>View</span>
                                                 </button>
+
+                                                <button type="button"
+                                                    data-row="<?= esc(json_encode($row), 'attr') ?>"
+                                                    onclick="duplikatReport(JSON.parse(this.dataset.row))"
+                                                    class="btn btn-sm btn-success" title="Duplikat">
+                                                    <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+                                                </button>
                                             </td>
                                             <td class="whitespace-normal min-w-[140px]"><?= esc($row['nama']); ?></td>
                                             <td data-search="<?= esc($row['status'], 'attr') ?>"><span class="badge <?= $statusList[$row['status']] ?? 'badge-draft' ?>"><?= esc($row['status']); ?></span></td>
@@ -693,12 +701,18 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold" id="reportModalTitle">Tambah Maintenance Report</h3>
-                <button type="button" onclick="closeReportModal()"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" id="reportDuplikat" onclick="duplikatDariEdit()" class="hidden items-center gap-1 px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg" title="Duplikat">
+                        <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+                    </button>
+                    <button type="button" onclick="closeReportModal()" class="inline-flex items-center px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg" title="Tutup" aria-label="Tutup"><i class="ti ti-x"></i>&#8203;</button>
+                </div>
             </div>
 
             <form action="<?= site_url('MaintenanceReport/save') ?>" method="POST" id="reportForm">
                 <?= csrf_field() ?>
                 <input type="hidden" name="id" id="r_id">
+                <input type="hidden" name="duplikat_dari" id="r_duplikat_dari">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="md:col-span-2">
                         <label class="text-sm font-medium">Tanggal Report <span class="text-red-500">*</span></label>
@@ -790,7 +804,12 @@
         <div class="bg-white dark:bg-[#263240] rounded-xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex justify-between items-center mb-5">
                 <h3 class="text-xl font-bold">View Maintenance Report</h3>
-                <button type="button" onclick="closeViewModal()"><i class="ti ti-x text-2xl"></i></button>
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="duplikatDariView()" class="inline-flex items-center gap-1 px-3 py-1.5 text-sm bg-green-600 hover:bg-green-700 text-white rounded-lg" title="Duplikat">
+                        <i class="ti ti-copy-plus"></i> <span>Duplikat</span>
+                    </button>
+                    <button type="button" onclick="closeViewModal()" class="inline-flex items-center px-3 py-1.5 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg" title="Tutup" aria-label="Tutup"><i class="ti ti-x"></i>&#8203;</button>
+                </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div>
@@ -867,7 +886,10 @@
         };
         const STATUS_BADGE = <?= json_encode($statusList) ?>;
 
+        let dataView = null; // baris yang sedang dibuka di pop up View
+
         function openViewModal(d) {
+            dataView = d;
             const set = (id, v) => document.getElementById(id).textContent = v || '-';
             set('v_nama', d.nama);
             set('v_id_pelanggan', d.id_pelanggan);
@@ -928,6 +950,8 @@
             document.getElementById('reportSubmit').textContent = isEdit ? 'Update' : 'Simpan';
 
             document.getElementById('r_id').value = d.id || '';
+            document.getElementById('r_duplikat_dari').value = '';
+            tampilTombolDuplikat(isEdit); // form tambah / duplikat tidak memerlukannya
             const hariIni = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().substring(0, 10);
             document.getElementById('r_tanggal_report').value = d.tanggal_report || (d.created_at || '').substring(0, 10) || hariIni;
             setNama(d.nama || '');
@@ -948,6 +972,45 @@
             syncWaktuResolved();
 
             document.getElementById('reportModal').classList.remove('hidden');
+        }
+
+        // Duplikat: buka form tambah dengan isian baris ini, tanggal report diganti hari ini (sama seperti Daily Report)
+        function duplikatReport(d) {
+            openReportModal({
+                ...d,
+                id: '',
+                tanggal_report: '',
+                created_at: ''
+            });
+            tandaiDuplikat(d.id);
+        }
+
+        // Tombol Duplikat di pop up View
+        function duplikatDariView() {
+            closeViewModal();
+            duplikatReport(dataView);
+        }
+
+        // Tombol Duplikat di pop up Edit: isian yang sedang tampil dijadikan data baru, data asal tidak diubah
+        function duplikatDariEdit() {
+            const id = document.getElementById('r_id').value;
+            document.getElementById('r_id').value = '';
+            document.getElementById('r_tanggal_report').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().substring(0, 10);
+            document.getElementById('reportForm').action = URL_SAVE;
+            document.getElementById('reportSubmit').textContent = 'Simpan';
+            tampilTombolDuplikat(false);
+            tandaiDuplikat(id);
+        }
+
+        function tampilTombolDuplikat(tampil) {
+            const b = document.getElementById('reportDuplikat');
+            b.classList.toggle('hidden', !tampil);
+            b.classList.toggle('inline-flex', tampil);
+        }
+
+        function tandaiDuplikat(id) {
+            document.getElementById('r_duplikat_dari').value = id;
+            document.getElementById('reportModalTitle').textContent = 'Duplikat Maintenance Report';
         }
 
         // Status Resolved: tampilkan Tanggal & Jam Resolved, isi otomatis dengan jam komputer (Windows) bila belum ada.
@@ -995,6 +1058,7 @@
         ?>
         <?php if ($oldData['nama'] !== null || $oldData['id_pelanggan'] !== null) : ?>
             openReportModal(<?= json_encode($oldData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
+            <?php if ((int) old('duplikat_dari')) : ?>tandaiDuplikat(<?= (int) old('duplikat_dari') ?>);<?php endif; ?>
         <?php endif; ?>
     </script>
 

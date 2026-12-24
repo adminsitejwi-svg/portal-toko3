@@ -21,12 +21,16 @@ CREATE TABLE IF NOT EXISTS `d_maintenance_report` (
   `action` text NOT NULL,
   `status` enum('On Progress','Monitoring','Pending','Resolved') NOT NULL DEFAULT 'On Progress',
   `waktu_resolved` datetime DEFAULT NULL,
+  `asal_id` int(11) unsigned DEFAULT NULL COMMENT 'id data asal bila hasil duplikat',
   `created_at` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  KEY `idx_status` (`status`)
+  KEY `idx_status` (`status`),
+  KEY `idx_asal` (`asal_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Untuk tabel yang sudah ada:
 -- ALTER TABLE `d_maintenance_report` ADD `tanggal_report` date DEFAULT NULL AFTER `id`;
 -- ALTER TABLE `d_maintenance_report` ADD `waktu_kendala` datetime DEFAULT NULL AFTER `odp_port`, ADD `gangguan` tinyint(1) NOT NULL DEFAULT 0 AFTER `perpindahan_perangkat`;
 -- ALTER TABLE `d_maintenance_report` ADD `waktu_resolved` datetime DEFAULT NULL AFTER `status`;
+-- UPDATE 2026-12-24 (fitur Duplikat):
+-- ALTER TABLE `d_maintenance_report` ADD `asal_id` int(11) unsigned DEFAULT NULL COMMENT 'id data asal bila hasil duplikat' AFTER `waktu_resolved`, ADD KEY `idx_asal` (`asal_id`);

@@ -106,6 +106,31 @@ if (session()->get('logged_in')) :
         })();
         <?php endif; ?>
 
+        <?php if ($hakAkses->bisa('Wiki')) : ?>
+        // menu Wiki NOC di bagian NOC Operation, setelah Jadwal NOC.
+        // Disisipkan di sini (bukan di tiap view) karena sidebar tersalin di semua halaman.
+        (function () {
+            function sisipkanWiki() {
+                var sb = document.getElementById('sidebar');
+                if (!sb || sb.querySelector('a[href$="/Wiki" i]')) return;
+                var acuan = sb.querySelector('a[href$="/Calendar" i]');
+                if (!acuan) return;
+                var li = document.createElement('li');
+                li.innerHTML = '<a href="<?= site_url('Wiki') ?>" class="pc-link' +
+                    ' flex items-center gap-3 px-6 py-2.5 text-[14px] hover:text-white">' +
+                    '<span class="pc-micon w-5"><i class="ti ti-books"></i></span><span>Wiki NOC</span></a>';
+                (acuan.closest('.hasmenu') || acuan.closest('li')).after(li);
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('readystatechange', function () {
+                    if (document.readyState === 'interactive') sisipkanWiki();
+                });
+            } else {
+                sisipkanWiki();
+            }
+        })();
+        <?php endif; ?>
+
         <?php if ($tampilRequest) : ?>
         // menu Request (semua akun) di bawah Hak Akses / Change Log, dengan badge request yang belum diisi
         (function () {

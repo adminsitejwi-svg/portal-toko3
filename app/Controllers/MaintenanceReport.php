@@ -97,10 +97,24 @@ class MaintenanceReport extends BaseController
                 ->with('error', implode(' ', $this->validator->getErrors()));
         }
 
+        // Duplikat: salinan mencatat data asalnya (status berantai, sama seperti Daily Report)
+        $sumberId = (int) $this->request->getPost('duplikat_dari');
+        if ($sumberId) {
+            $sumber = $this->reportModel->find($sumberId);
+            if (! $sumber) {
+                return redirect()->to(site_url('MaintenanceReport'))->with('error', 'Data report asal duplikat tidak ditemukan.');
+            }
+            if (array_key_exists('asal_id', $sumber)) {
+                $fields['asal_id'] = $sumberId;
+            }
+        }
+
         $this->reportModel->insert($fields);
 
         return redirect()->to(site_url('MaintenanceReport'))
-            ->with('success', 'Data maintenance report berhasil ditambahkan.');
+            ->with('success', $sumberId
+                ? 'Data maintenance report berhasil diduplikat.'
+                : 'Data maintenance report berhasil ditambahkan.');
     }
 
     // Update data (POST MaintenanceReport/update)
@@ -108,7 +122,8 @@ class MaintenanceReport extends BaseController
     {
         $id = $this->request->getPost('id');
 
-        if (! $this->reportModel->find($id)) {
+        $row = $this->reportModel->find($id);
+        if (! $row) {
             return redirect()->to(site_url('MaintenanceReport'))->with('error', 'Data maintenance report tidak ditemukan.');
         }
 
@@ -122,13 +137,21 @@ class MaintenanceReport extends BaseController
 
         $this->reportModel->update($id, $fields);
 
+        // Status data asal (hasil duplikat) ikut disamakan
+        $ikut  = $this->reportModel->samakanShiftSebelumnya($row, $fields);
+        $pesan = $ikut['jumlah'] ? " {$ikut['jumlah']} data asal duplikat ikut diperbarui (Status: {$fields['status']})." : '';
+
         return redirect()->to(site_url('MaintenanceReport'))
-            ->with('success', 'Data maintenance report berhasil diperbarui.');
+            ->with('success', 'Data maintenance report berhasil diperbarui.' . $pesan);
     }
 
     // Hapus data
     public function delete($id)
     {
+        $row = $this->reportModel->find($id);
+        if ($row && array_key_exists('asal_id', $row)) {
+            $this->reportModel->sambungRantai($row); // salinannya tetap tersambung ke data asal sebelumnya
+        }
         $this->reportModel->delete($id);
 
         return redirect()->to(site_url('MaintenanceReport'))

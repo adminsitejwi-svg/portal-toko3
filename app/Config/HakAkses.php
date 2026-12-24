@@ -103,6 +103,7 @@ class HakAkses extends BaseConfig
             'ResiPengiriman'        => 'Resi Pengiriman',
             'Calendar'              => 'Jadwal NOC - Shift',
             'Piket'                 => 'Jadwal NOC - Piket',
+            'Wiki'                  => 'Wiki NOC',
         ],
         'Informasi' => [
             'Profile'  => 'Profile',
@@ -137,6 +138,9 @@ class HakAkses extends BaseConfig
         'Terminal', // alat jaringan & SSH ke perangkat
         'register',
         'settings/delete',
+        'Wiki/sampah',     // Wiki NOC: sampah, audit log, pengaturan
+        'Wiki/audit',
+        'Wiki/pengaturan',
         'Request/kelola', // buat / ubah / hapus request + lihat & review jawaban
     ];
 

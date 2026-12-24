@@ -218,6 +218,7 @@
         'nms jwi group': ['ti-activity-heartbeat', 'Monitoring Jaringan'],
         'netmon zte': ['ti-router', 'ONU & Redaman OLT'],
         'jadwal noc': ['ti-calendar-week', 'Shift & Piket'],
+        'wiki noc': ['ti-books', 'Dokumentasi & SOP'],
         'profile': ['ti-user-circle', 'Akun Saya'],
         'pengguna': ['ti-users', 'Kelola Pengguna'],
         'surat tugas': ['ti-file-text', 'Surat Tugas'],
