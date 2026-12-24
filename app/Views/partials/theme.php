@@ -107,7 +107,7 @@ if (session()->get('logged_in')) :
         <?php endif; ?>
 
         <?php if ($hakAkses->bisa('Wiki')) : ?>
-        // menu Wiki NOC di bagian NOC Operation, setelah Jadwal NOC.
+        // menu Wiki NOC di bagian NOC Operation, di atas Jadwal NOC.
         // Disisipkan di sini (bukan di tiap view) karena sidebar tersalin di semua halaman.
         (function () {
             function sisipkanWiki() {
@@ -119,7 +119,7 @@ if (session()->get('logged_in')) :
                 li.innerHTML = '<a href="<?= site_url('Wiki') ?>" class="pc-link' +
                     ' flex items-center gap-3 px-6 py-2.5 text-[14px] hover:text-white">' +
                     '<span class="pc-micon w-5"><i class="ti ti-books"></i></span><span>Wiki NOC</span></a>';
-                (acuan.closest('.hasmenu') || acuan.closest('li')).after(li);
+                (acuan.closest('.hasmenu') || acuan.closest('li')).before(li);
             }
             if (document.readyState === 'loading') {
                 document.addEventListener('readystatechange', function () {
