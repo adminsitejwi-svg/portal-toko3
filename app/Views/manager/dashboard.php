@@ -765,7 +765,7 @@
                     <span class="db-judul-ic rfo-title-ic"><i class="ti ti-home"></i></span>
                     <h1 class="db-judul-top">
                         <b>Beranda</b>
-                        <small>Ringkasan data toko Alfamidi &amp; Lawson</small>
+                        <small>Ringkasan data toko<?= $dasbor ? ' &amp; RFO' : ' Alfamidi &amp; Lawson' ?></small>
                     </h1>
                 </div>
                 <?php
@@ -799,6 +799,18 @@
                         </a>
                     <?php endforeach; ?>
                 </div>
+
+                <?php if ($dasbor) : ?>
+                    <?= view('manager/_rfo', $dasbor) ?>
+                <?php endif; ?>
+
+                <?php if ($statusTiket !== null) : ?>
+                    <?= view('manager/_status_tiket', ['status' => $statusTiket]) ?>
+                <?php endif; ?>
+
+                <?php if ($kategoriAktivitas) : ?>
+                    <?= view('manager/_aktivitas', ['aktivitas' => $aktivitas, 'kategori' => $kategoriAktivitas]) ?>
+                <?php endif; ?>
 
                 <!-- hiasan latar: gelombang & siluet gedung -->
                 <svg class="db-latar" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">

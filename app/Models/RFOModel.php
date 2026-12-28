@@ -135,4 +135,62 @@ class RFOModel extends BaseModel
 
         return $prefix . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }
+
+    /**
+     * Data RFO di Beranda.
+     * - rfo: gangguan bulan ini + yang bulan sebelumnya tetapi belum Resolved; yang belum selesai di atas
+     * - penyebab: jumlah RFO bulan ini per penyebab (nama => jumlah), terbanyak dulu
+     *
+     * @return array{rfo: list<array>, penyebab: array<string, int>, total: int}
+     */
+    public function dasbor(): array
+    {
+        $kini  = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta'));
+        $awal  = $kini->format('Y-m-01 00:00:00');
+        $akhir = $kini->modify('first day of next month')->format('Y-m-01 00:00:00');
+
+        $rfo = $this->builder()
+            ->select('id, rfo_id, perusahaan, waktu_gangguan, waktu_selesai, penyebab, impact, status')
+            ->groupStart()
+                ->groupStart()->where('waktu_gangguan >=', $awal)->where('waktu_gangguan <', $akhir)->groupEnd()
+                ->orWhere('status !=', 'Resolved')
+            ->groupEnd()
+            ->orderBy("FIELD(status, 'On Progress', 'Monitoring', 'Pending', 'Resolved')", '', false)
+            ->orderBy('waktu_gangguan', 'DESC')->orderBy('id', 'DESC')
+            ->get()->getResultArray();
+
+        $jumlah = $nama = [];
+        foreach ($rfo as &$r) {
+            $r['penyebab'] = trim(preg_replace('/\s+/u', ' ', $r['penyebab']) ?? $r['penyebab']);
+            $r['durasi']   = self::durasi($r['waktu_gangguan'], $r['waktu_selesai'] ?: ($r['status'] === 'Resolved' ? null : $kini->format('Y-m-d H:i:s')));
+
+            if ($r['waktu_gangguan'] >= $awal && $r['waktu_gangguan'] < $akhir) {
+                $k = mb_strtolower($r['penyebab']); // beda huruf besar/kecil = penyebab yang sama
+                $nama[$k] ??= $r['penyebab'];
+                $jumlah[$k] = ($jumlah[$k] ?? 0) + 1;
+            }
+        }
+        unset($r);
+        arsort($jumlah);
+
+        $penyebab = [];
+        foreach ($jumlah as $k => $n) {
+            $penyebab[$nama[$k]] = $n;
+        }
+
+        return ['rfo' => $rfo, 'penyebab' => $penyebab, 'total' => array_sum($penyebab)];
+    }
+
+    /** Lama gangguan: "28 menit", "2 jam 15 menit", "3 hari 4 jam"; '-' bila waktunya tidak lengkap / terbalik. */
+    public static function durasi(?string $mulai, ?string $selesai): string
+    {
+        $menit = $mulai && $selesai ? (int) floor((strtotime($selesai) - strtotime($mulai)) / 60) : -1;
+        if ($menit < 0) {
+            return '-';
+        }
+        [$hari, $jam, $sisa] = [intdiv($menit, 1440), intdiv($menit % 1440, 60), $menit % 60];
+        $teks = $hari ? [$hari . ' hari', $jam ? $jam . ' jam' : ''] : [$jam ? $jam . ' jam' : '', $sisa || ! $jam ? $sisa . ' menit' : ''];
+
+        return implode(' ', array_filter($teks));
+    }
 }
