@@ -76,6 +76,7 @@ class HakAkses extends BaseConfig
             'Interkoneksi'          => 'Data Teknis - Data Center & Interkoneksi',
             'Vlan'                  => 'Data Teknis - Data VLAN',
             'NetMon'                => 'Data Teknis - NetMon',
+            'LinkGdoc'              => 'Data Teknis - Link GDOC',
             'DataRouter'            => 'Data Teknis - Data Router',
             'DataSwitch'            => 'Data Teknis - Data Switch',
             'DataOlt'               => 'Data Teknis - Data OLT',

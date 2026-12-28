@@ -23,6 +23,7 @@ class AllNoc extends BaseConfig
         ['route' => 'Interkoneksi',    'judul' => 'Data Center & Interkoneksi',  'ikon' => 'ti-arrows-exchange', 'info' => 'Data center beserta interkoneksi pelanggan.', 'soon' => false],
         ['route' => 'Vlan',            'judul' => 'Data VLAN',                   'ikon' => 'ti-network',         'info' => 'VLAN per lokasi / POP dan mapping perangkat.', 'soon' => false],
         ['route' => 'NetMon',          'judul' => 'NetMon',                      'ikon' => 'ti-activity-heartbeat', 'info' => 'Kumpulan link website monitoring jaringan.', 'soon' => false],
+        ['route' => 'LinkGdoc',        'judul' => 'Link GDOC',                   'ikon' => 'ti-brand-google-drive', 'info' => 'Kumpulan link Google Docs per akun, dikelompokkan per judul.', 'soon' => false],
         ['route' => 'DataRouter',      'judul' => 'Data Router',                 'ikon' => 'ti-router',          'info' => 'Inventaris router beserta lokasi & konfigurasi.', 'soon' => false],
         ['route' => 'DataSwitch',      'judul' => 'Data Switch',                 'ikon' => 'ti-switch-horizontal', 'info' => 'Inventaris switch beserta IP, versi & lokasi.', 'soon' => false],
         ['route' => 'DataOlt',         'judul' => 'Data OLT',                    'ikon' => 'ti-affiliate',       'info' => 'Inventaris OLT beserta IP, versi & lokasi.', 'soon' => false],

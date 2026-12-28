@@ -357,6 +357,18 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('NetMon/update', 'NetMon::update');
     $routes->get('NetMon/delete/(:num)', 'NetMon::delete/$1');
 
+    // Link GDOC (menu Data Teknis NOC): Judul > Sub Judul > Link, data pribadi per akun (lihat database/d_link_gdoc.sql)
+    $routes->get('LinkGdoc', 'LinkGdoc::index');
+    $routes->post('LinkGdoc/judul/save', 'LinkGdoc::saveJudul');
+    $routes->post('LinkGdoc/judul/update', 'LinkGdoc::updateJudul');
+    $routes->post('LinkGdoc/judul/delete/(:num)', 'LinkGdoc::deleteJudul/$1');
+    $routes->post('LinkGdoc/subjudul/save', 'LinkGdoc::saveSubjudul');
+    $routes->post('LinkGdoc/subjudul/update', 'LinkGdoc::updateSubjudul');
+    $routes->post('LinkGdoc/subjudul/delete/(:num)', 'LinkGdoc::deleteSubjudul/$1');
+    $routes->post('LinkGdoc/link/save', 'LinkGdoc::saveLink');
+    $routes->post('LinkGdoc/link/update', 'LinkGdoc::updateLink');
+    $routes->post('LinkGdoc/link/delete/(:num)', 'LinkGdoc::deleteLink/$1');
+
     // Menu All NOC yang belum dibuat: tampil halaman "Segera Hadir" (nama & ikon di Config/AllNoc.php)
     // (saat halamannya jadi, ganti handler route-nya & ubah 'soon' di Config/AllNoc.php)
 

@@ -255,6 +255,7 @@
         'rfo': 'ti-file-alert',
         'mdmaintenance': 'ti-bell',
         'netmon': 'ti-activity-heartbeat',
+        'linkgdoc': 'ti-brand-google-drive',
         'historyreport': 'ti-clipboard-text',
         // Daily Report per kategori (HistoryReport/alfa-grup & HistoryReport/corp-retail)
         'alfa-grup': 'ti-building-store',

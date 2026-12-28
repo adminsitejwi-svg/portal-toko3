@@ -1067,6 +1067,12 @@ html.ra-pageload:not(.ra-pageload-out) .pc-container>* {
     animation: raModalBgIn .25s cubic-bezier(.4, 0, .2, 1);
 }
 
+/* pop up di dalam .pc-container ikut terkena jeda animasi konten (.pc-container > :nth-child di atas):
+   latar tampil penuh dulu lalu memudar lagi = berkedip. Jedanya dihapus. */
+div.fixed.ra-modal {
+    animation-delay: 0s;
+}
+
 .ra-modal> :first-child {
     animation: raModalBoxIn .4s cubic-bezier(.16, 1, .3, 1);
 }
