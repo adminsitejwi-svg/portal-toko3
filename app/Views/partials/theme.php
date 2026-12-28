@@ -234,6 +234,18 @@ if (session()->get('logged_in')) :
                     aset.closest('li').remove();
                     (jadwal.closest('.hasmenu') || jadwal.closest('li')).before(li);
                 }
+
+                <?php if ($hakAkses->bisa('AksesPerangkat')) : ?>
+                // Akses Perangkat, tepat di atas Asset Management
+                var sesudah = sb.querySelector('a.pc-link[href$="/InventoryKantor" i]') || jadwal;
+                if (sesudah) {
+                    var akses = document.createElement('li');
+                    akses.innerHTML = '<a href="<?= site_url('AksesPerangkat') ?>" class="pc-link' +
+                        ' flex items-center gap-3 px-6 py-2.5 text-[14px] hover:text-white">' +
+                        '<span class="pc-micon w-5"><i class="ti ti-key"></i></span><span>Akses Perangkat</span></a>';
+                    (sesudah.closest('.hasmenu') || sesudah.closest('li')).before(akses);
+                }
+                <?php endif; ?>
             }
             if (document.readyState === 'loading') {
                 document.addEventListener('readystatechange', function () {

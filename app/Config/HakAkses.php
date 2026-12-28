@@ -70,6 +70,7 @@ class HakAkses extends BaseConfig
             'NetmonZte'             => 'NMS JWI Group - NetMon ZTE',
             'ResiPengiriman'        => 'Resi Pengiriman',
             'Wiki'                  => 'Wiki NOC',
+            'AksesPerangkat'        => 'Akses Perangkat',
             'InventoryKantor'       => 'Asset Management',
             'Calendar'              => 'Jadwal NOC - Shift',
             'Piket'                 => 'Jadwal NOC - Piket',

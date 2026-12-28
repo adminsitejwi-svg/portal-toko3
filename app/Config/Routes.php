@@ -278,6 +278,12 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('Piket/import',        'Piket::import');
 
 
+    // Akses Perangkat: akun Router, Cloud & Switch (lembar seperti Excel)
+    $routes->get('AksesPerangkat', 'AksesPerangkat::index');
+    $routes->post('AksesPerangkat/simpan', 'AksesPerangkat::simpan');
+    $routes->post('AksesPerangkat/hapus', 'AksesPerangkat::hapus');
+    $routes->post('AksesPerangkat/password', 'AksesPerangkat::password');
+
     $routes->get('InventoryKantor', 'InventoryKantor::index');
     $routes->get('InventoryKantor/create', 'InventoryKantor::create');
     $routes->post('InventoryKantor/save', 'InventoryKantor::save');
