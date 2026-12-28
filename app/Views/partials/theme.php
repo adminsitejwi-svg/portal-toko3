@@ -56,7 +56,8 @@ if (session()->get('logged_in')) :
     <script src="<?= base_url('assets/theme/notifikasi.js') ?>?v=<?= $ver('assets/theme/notifikasi.js') ?>"></script>
 <?php endif; ?>
     <?php /* Menu Activation (SPK, Surat Tugas, BAST, PKS & Contract), Data Penggunaan, Master Data,
-             Data Toko > Alfamart, dan Data Teknis NOC > Rekap Data Toko
+             Data Toko > Alfamart, Data Teknis NOC > Rekap Data Toko & Devices Backbone,
+             dan Report NOC > Monthly, Survey, Installation & Troubleshoot Report
              dinonaktifkan dari sidebar 2026-12-28.
              Halaman & datanya tetap ada; hapus baris menunya di <style> ini untuk menampilkannya lagi. */ ?>
     <style id="menu-nonaktif">
@@ -64,6 +65,13 @@ if (session()->get('logged_in')) :
         #sidebar li:has(> a[href$="/Alfamart" i]),
         /* Data Teknis NOC > Rekap Data Toko (sekarang di Data Toko > Alfamidi & Lawson) */
         #sidebar li:has(> a[href$="/RekapDataMidi" i]),
+        /* Devices Backbone */
+        #sidebar li:has(> a[href$="/DevicesBackbone" i]),
+        /* Report NOC > Monthly, Survey, Installation, Troubleshoot Report */
+        #sidebar li:has(> a[href$="/MonthlyReport" i]),
+        #sidebar li:has(> a[href$="/SurveyReport" i]),
+        #sidebar li:has(> a[href$="/InstallationReport" i]),
+        #sidebar li:has(> a[href$="/TroubleshootReport" i]),
         /* Data Penggunaan */
         #sidebar li.hasmenu:has(a[href$="/DataSI" i]),
         /* Master Data */
@@ -172,6 +180,79 @@ if (session()->get('logged_in')) :
             }
         })();
         <?php endif; ?>
+
+        // ===== Susunan menu Data Teknis NOC, Data Infrastructure & Asset Management (2026-12-28) =====
+        // Isi sidebar tersalin di semua halaman, jadi urutan & nama menunya ditata di sini.
+        // Format: [alamat halaman, nama menu]. Menu yang tidak ada di daftar tetap di tempatnya.
+        (function () {
+            var TEKNIS = <?= json_encode([
+                ['NetMon', 'NetMon'], ['LinkGdoc', 'Link GDOC'], ['IpPublic', 'Data IP Address'], ['Vlan', 'Data VLAN'],
+                ['FtpClient', 'FTP Client'], ['DataTopologi', 'Data Topologi'], ['VendorNoc', 'Data Vendor'], ['PelangganNoc', 'Data Pelanggan'],
+            ]) ?>;
+            var INFRA = <?= json_encode([
+                ['DataRakDC', 'Data Rak Data Center'], ['Interkoneksi', 'Data Interkoneksi'], ['Bts', 'Data BTS'], ['DataRouter', 'Data Router'],
+                ['DataSwitch', 'Data Switch'], ['DataOlt', 'Data OLT'], ['DataCctv', 'Data CCTV'], ['Kmz', 'Data KMZ'],
+                ['DataOdcOdp', 'Data ODP & ODC'], ['DataTopologi', 'Data Topologi'],
+            ]) ?>;
+
+            function tataSidebar() {
+                var sb = document.getElementById('sidebar');
+                var acuan = sb && sb.querySelector('.submenu a[href$="/DataRouter" i]');
+                var teknis = acuan && acuan.closest('.hasmenu');
+                if (!teknis || sb.querySelector('[data-infra]')) return;
+                var ulTeknis = teknis.querySelector('.submenu');
+
+                // dropdown baru: salinan dropdown Data Teknis NOC tanpa isinya
+                var infra = teknis.cloneNode(true);
+                infra.setAttribute('data-infra', '');
+                infra.querySelector('.pc-link .flex-1').textContent = 'Data Infrastructure';
+                var ulInfra = infra.querySelector('.submenu');
+                ulInfra.innerHTML = '';
+                // tanda terbuka yang tertulis di halaman dibuang; ruang.js yang membuka dropdown menu aktif
+                ulTeknis.classList.remove('open');
+                ulInfra.classList.remove('open');
+                infra.querySelector('.pc-link').classList.remove('active');
+                teknis.after(infra);
+
+                function isi(ul, daftar) {
+                    var sudah = null; // menu terakhir yang ditempatkan
+                    daftar.forEach(function (m) {
+                        var a = sb.querySelector('.submenu a[href$="/' + m[0] + '" i]');
+                        if (!a) return;
+                        var li = a.closest('li');
+                        // Data Topologi ada di dua dropdown: yang kedua disalin
+                        if (ul === ulInfra && TEKNIS.some(function (t) { return t[0] === m[0]; })) {
+                            li = li.cloneNode(true);
+                            a = li.querySelector('a');
+                        }
+                        a.textContent = m[1];
+                        if (sudah) sudah.after(li); else ul.prepend(li);
+                        sudah = li;
+                    });
+                }
+                isi(ulTeknis, TEKNIS);
+                isi(ulInfra, INFRA);
+
+                // Asset Management berdiri sendiri, di atas Jadwal NOC
+                var aset = sb.querySelector('.submenu a[href$="/InventoryKantor" i]');
+                var jadwal = sb.querySelector('a[href$="/Calendar" i]');
+                if (aset && jadwal) {
+                    var li = document.createElement('li');
+                    li.innerHTML = '<a href="<?= site_url('InventoryKantor') ?>" class="pc-link' +
+                        ' flex items-center gap-3 px-6 py-2.5 text-[14px] hover:text-white">' +
+                        '<span class="pc-micon w-5"><i class="ti ti-package"></i></span><span>Asset Management</span></a>';
+                    aset.closest('li').remove();
+                    (jadwal.closest('.hasmenu') || jadwal.closest('li')).before(li);
+                }
+            }
+            if (document.readyState === 'loading') {
+                document.addEventListener('readystatechange', function () {
+                    if (document.readyState === 'interactive') tataSidebar();
+                });
+            } else {
+                tataSidebar();
+            }
+        })();
 
         <?php if ($tampilRequest) : ?>
         // menu Request (semua akun) di bawah Hak Akses / Change Log, dengan badge request yang belum diisi

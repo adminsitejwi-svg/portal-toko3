@@ -214,7 +214,9 @@
         'rfo': ['ti-file-alert', 'Reason For Outage'],
         'notifikasi maintenance': ['ti-bell', 'Pemberitahuan Maintenance'],
         'report noc': ['ti-report-analytics', 'Daily & Maintenance'],
-        'data teknis noc': ['ti-topology-star-3', 'Data Center & BTS'],
+        'data teknis noc': ['ti-topology-star-3', 'NetMon, IP & VLAN'],
+        'data infrastructure': ['ti-server-2', 'Rak, Router & BTS'],
+        'asset management': ['ti-package', 'Inventaris Kantor'],
         'nms jwi group': ['ti-activity-heartbeat', 'Monitoring Jaringan'],
         'netmon zte': ['ti-router', 'ONU & Redaman OLT'],
         'jadwal noc': ['ti-calendar-week', 'Shift & Piket'],
@@ -432,6 +434,7 @@
     // ---- Dropdown sidebar: tetap terbuka antar halaman & menandai halaman aktif ----
     var KEY_DROPDOWN = 'ra.sidebar.open';
     var KEY_SCROLL = 'ra.sidebar.scroll';
+    var KEY_ASAL = 'ra.sidebar.asal'; // dropdown asal menu yang terakhir diklik
 
     function simpanData(store, key, nilai) {
         try { store.setItem(key, nilai); } catch (e) { }
@@ -513,11 +516,22 @@
         var path = normalPath(location.pathname);
         var cocok = null;
         var panjang = -1;
+        // menu yang ada di dua dropdown (Data Topologi): yang ditandai aktif = dropdown tempat menu itu diklik
+        function dropdownDari(link) {
+            var grup = link.closest('.hasmenu');
+            return grup ? grup.getAttribute('data-ra-menu') : '';
+        }
+        sb.addEventListener('click', function (e) {
+            var link = e.target.closest('a[href]');
+            if (link && link.getAttribute('href').charAt(0) !== '#') simpanData(sessionStorage, KEY_ASAL, dropdownDari(link));
+        });
+        var asal = bacaData(sessionStorage, KEY_ASAL);
         var links = sb.querySelectorAll('a[href]');
         for (var a = 0; a < links.length; a++) {
             if (links[a].getAttribute('href').charAt(0) === '#') continue;
             var p = normalPath(links[a].pathname);
-            if (p && (path === p || path.indexOf(p + '/') === 0) && p.length > panjang) {
+            if (p && (path === p || path.indexOf(p + '/') === 0) &&
+                (p.length > panjang || (p.length === panjang && asal && dropdownDari(links[a]) === asal))) {
                 cocok = links[a];
                 panjang = p.length;
             }
