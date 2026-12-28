@@ -267,110 +267,6 @@
                 color: var(--ra-muted);
             }
 
-            /* kartu utama */
-            .db-hero-grid {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 18px;
-                margin-bottom: 18px;
-            }
-
-            .db-hero {
-                position: relative;
-                display: flex;
-                align-items: center;
-                gap: 26px;
-                min-height: 120px;
-                padding: 20px 26px;
-                border-radius: 16px;
-                color: #fff !important;
-                overflow: hidden;
-                transition: transform .2s, box-shadow .2s;
-            }
-
-            .db-hero:hover {
-                transform: translateY(-2px);
-            }
-
-            .db-hero.is-blue {
-                background: linear-gradient(110deg, #1d5ff2 0%, #2f7bff 55%, #5aa2ff 100%);
-                box-shadow: 0 14px 30px rgba(29, 95, 242, .28);
-            }
-
-            .db-hero.is-green {
-                background: linear-gradient(110deg, #0e9f6e 0%, #19b981 55%, #48d59c 100%);
-                box-shadow: 0 14px 30px rgba(14, 159, 110, .26);
-            }
-
-            .db-hero-ic {
-                flex: none;
-                display: grid;
-                place-items: center;
-                width: 74px;
-                height: 74px;
-                border-radius: 50%;
-                font-size: 36px;
-                background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .55), rgba(255, 255, 255, .12) 70%);
-                box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35), 0 8px 18px rgba(0, 0, 0, .15);
-            }
-
-            .db-hero-isi {
-                position: relative;
-                z-index: 1;
-            }
-
-            .db-hero-label {
-                font-size: 15px;
-                font-weight: 600;
-                opacity: .95;
-            }
-
-            .db-hero-angka {
-                font-size: 34px;
-                font-weight: 800;
-                line-height: 1.15;
-            }
-
-            .db-hero-note {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-                font-size: 13px;
-                opacity: .92;
-            }
-
-            .db-hero-hias {
-                position: absolute;
-                right: 70px;
-                bottom: 0;
-                width: 55%;
-                height: 100%;
-                pointer-events: none;
-            }
-
-            .db-hero-go {
-                position: absolute;
-                right: 22px;
-                top: 50%;
-                transform: translateY(-50%);
-                display: grid;
-                place-items: center;
-                width: 34px;
-                height: 34px;
-                border-radius: 50%;
-                font-size: 18px;
-                background: #fff;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
-            }
-
-            .db-hero.is-blue .db-hero-go {
-                color: #1d5ff2;
-            }
-
-            .db-hero.is-green .db-hero-go {
-                color: #0e9f6e;
-            }
-
             /* kartu umum */
             .db-card {
                 display: block;
@@ -383,7 +279,7 @@
             /* kartu toko */
             .db-toko-grid {
                 display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 18px;
                 margin-bottom: 18px;
             }
@@ -424,10 +320,6 @@
 
             .db-toko-ic.is-oranye {
                 background: linear-gradient(135deg, #fb923c, #ea580c);
-            }
-
-            .db-toko-ic.is-teal {
-                background: linear-gradient(135deg, #2dd4bf, #0d9488);
             }
 
             .db-toko-nama {
@@ -475,217 +367,6 @@
                 background: var(--ra-border);
             }
 
-            .db-badge {
-                padding: 2px 10px;
-                border-radius: 99px;
-                font-size: 11.5px;
-                font-weight: 600;
-            }
-
-            .db-badge.is-aktif {
-                color: #059669;
-                background: rgba(16, 185, 129, .14);
-            }
-
-            .db-badge.is-abu {
-                color: var(--ra-muted);
-                background: var(--ra-hover);
-            }
-
-            /* daftar */
-            .db-list-grid {
-                display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 18px;
-                align-items: start;
-                margin-bottom: 120px;
-            }
-
-            .db-list-head {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 10px;
-                padding: 14px 16px;
-                border-bottom: 1px solid var(--ra-border);
-            }
-
-            .db-list-judul {
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                font-size: 14.5px;
-                font-weight: 800;
-                color: var(--ra-heading) !important;
-                white-space: nowrap;
-            }
-
-            .db-list-judul i {
-                font-size: 22px;
-            }
-
-            .db-list-judul i.is-blue {
-                color: #2f6bff;
-            }
-
-            .db-cari {
-                position: relative;
-                width: 150px;
-                max-width: 50%;
-            }
-
-            .db-cari i {
-                position: absolute;
-                left: 10px;
-                top: 50%;
-                transform: translateY(-50%);
-                font-size: 14px;
-                color: var(--ra-muted);
-            }
-
-            .db-cari input {
-                width: 100%;
-                padding: 6px 10px 6px 30px;
-                border: 1px solid var(--ra-border);
-                border-radius: 9px;
-                font-size: 12px;
-                background: var(--ra-hover);
-                color: var(--ra-heading);
-                outline: none;
-            }
-
-            .db-cari input:focus {
-                border-color: #2f6bff;
-            }
-
-            .db-list-isi {
-                max-height: 360px;
-                overflow-y: auto;
-                padding: 4px 0;
-            }
-
-            .db-row {
-                display: flex;
-                align-items: center;
-                gap: 12px;
-                padding: 11px 16px;
-                border-bottom: 1px solid var(--ra-border);
-            }
-
-            .db-row:last-of-type {
-                border-bottom: 0;
-            }
-
-            .db-row:hover {
-                background: var(--ra-hover);
-            }
-
-            .db-avatar {
-                flex: none;
-                display: grid;
-                place-items: center;
-                width: 40px;
-                height: 40px;
-                border-radius: 50%;
-                font-size: 20px;
-                color: #2f6bff;
-                background: rgba(47, 107, 255, .1);
-            }
-
-            .db-avatar.is-kecil {
-                width: 30px;
-                height: 30px;
-                font-size: 16px;
-                color: var(--ra-muted);
-                background: var(--ra-hover);
-            }
-
-            .db-row-teks {
-                flex: 1;
-                min-width: 0;
-            }
-
-            .db-row-teks b {
-                display: block;
-                font-size: 13px;
-                font-weight: 700;
-                color: var(--ra-heading);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-
-            .db-row-teks small {
-                display: block;
-                font-size: 11.5px;
-                color: var(--ra-muted);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-
-            .db-unit {
-                flex: none;
-                padding: 4px 12px;
-                border-radius: 7px;
-                font-size: 12px;
-                font-weight: 700;
-                color: #fff;
-                background: #2f6bff;
-            }
-
-            .db-tgl {
-                flex: none;
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                font-size: 11.5px;
-                color: var(--ra-muted);
-                white-space: nowrap;
-            }
-
-            .db-tgl i {
-                width: 7px;
-                height: 7px;
-                border-radius: 50%;
-            }
-
-            .db-tgl i.is-aktif {
-                background: #10b981;
-            }
-
-            .db-tgl i.is-non {
-                background: #ef4444;
-            }
-
-            .db-badge-solid {
-                flex: none;
-                padding: 3px 9px;
-                border-radius: 6px;
-                font-size: 11px;
-                font-weight: 700;
-                color: #fff;
-            }
-
-            .db-badge-solid.is-aktif {
-                background: #10b981;
-            }
-
-            .db-badge-solid.is-non {
-                background: #ef4444;
-            }
-
-            .db-kosong {
-                padding: 36px 12px;
-                text-align: center;
-                font-size: 13px;
-                color: var(--ra-muted);
-            }
-
-            .db-kosong.hidden {
-                display: none;
-            }
-
             /* latar gelombang & gedung */
             .db-latar {
                 position: absolute;
@@ -730,31 +411,9 @@
                 color: #7aa7ff;
             }
 
-            @media (max-width: 1280px) {
-                .db-list-grid {
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
-                }
-            }
-
             @media (max-width: 1024px) {
-
-                .db-hero-grid,
                 .db-toko-grid {
                     grid-template-columns: 1fr;
-                }
-            }
-
-            @media (max-width: 768px) {
-                .db-list-grid {
-                    grid-template-columns: 1fr;
-                }
-
-                .db-hero-hias {
-                    display: none;
-                }
-
-                .db-tgl {
-                    display: none;
                 }
             }
         </style>
@@ -1106,59 +765,15 @@
                     <span class="db-judul-ic rfo-title-ic"><i class="ti ti-home"></i></span>
                     <h1 class="db-judul-top">
                         <b>Beranda</b>
-                        <small>Ringkasan data toko, master data, perangkat &amp; vendor</small>
+                        <small>Ringkasan data toko Alfamidi &amp; Lawson</small>
                     </h1>
                 </div>
                 <?php
-                // status toko: 0 / 'aktif' = Aktif (sama seperti hitungStatus di controller)
-                $statusAktif = static function ($v) {
-                    $s = strtolower(trim((string) ($v['status'] ?? '')));
-                    return $s === '0' || $s === 'aktif';
-                };
                 $toko = [
-                    ['nama' => 'Alfamidi', 'url' => 'Alfamidi', 'ikon' => 'ti-user-square-rounded', 'warna' => 'is-ungu', 'total' => $total_midi ?? 0, 'aktif' => $total_aktif ?? 0, 'non' => $total_nonaktif ?? 0],
-                    ['nama' => 'Lawson', 'url' => 'Lawson', 'ikon' => 'ti-building-store', 'warna' => 'is-oranye', 'total' => $total_lawson ?? 0, 'aktif' => $total_lawson_aktif ?? 0, 'non' => $total_lawson_nonaktif ?? 0],
-                    ['nama' => 'Alfamart', 'url' => 'Alfamart', 'ikon' => 'ti-building-store', 'warna' => 'is-teal', 'total' => $total_alfamart ?? 0, 'aktif' => $total_alfamart_aktif ?? 0, 'non' => $total_alfamart_nonaktif ?? 0],
-                ];
-                $daftarVendor = [
-                    ['judul' => 'Vendor Non Cellular', 'ikon' => 'ti-users', 'url' => 'Vendor', 'data' => $vendor ?? [], 'kosong' => 'Data vendor belum tersedia'],
-                    ['judul' => 'Vendor Cellular', 'ikon' => 'ti-antenna', 'url' => 'VendorCelulllar', 'data' => $vendorCellular ?? [], 'kosong' => 'Data vendor cellular belum tersedia'],
+                    ['nama' => 'Alfamidi', 'url' => 'Alfamidi', 'ikon' => 'ti-user-square-rounded', 'warna' => 'is-ungu', 'jml' => $tokoMidi],
+                    ['nama' => 'Lawson', 'url' => 'Lawson', 'ikon' => 'ti-building-store', 'warna' => 'is-oranye', 'jml' => $tokoLawson],
                 ];
                 ?>
-
-                <!-- ===== KARTU UTAMA ===== -->
-                <div class="db-hero-grid">
-                    <a href="<?= site_url('Perangkat') ?>" class="db-hero is-blue" title="Buka Master Data">
-                        <span class="db-hero-ic"><i class="ti ti-database"></i></span>
-                        <div class="db-hero-isi">
-                            <div class="db-hero-label">Total Master Data</div>
-                            <div class="db-hero-angka"><?= number_format($totalMasterData ?? 0) ?></div>
-                            <div class="db-hero-note"><i class="ti ti-arrow-up"></i> dari <?= (int) ($jumlahJenisMaster ?? 0) ?> jenis master data</div>
-                        </div>
-                        <!-- hiasan garis gelombang -->
-                        <svg class="db-hero-hias" viewBox="0 0 300 120" preserveAspectRatio="none" aria-hidden="true">
-                            <path d="M0 105 C40 100 60 70 95 78 S150 110 185 70 S240 20 300 30" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linecap="round" />
-                            <path d="M0 120 L0 105 C40 100 60 70 95 78 S150 110 185 70 S240 20 300 30 L300 120 Z" fill="rgba(255,255,255,.08)" />
-                        </svg>
-                        <span class="db-hero-go"><i class="ti ti-arrow-right"></i></span>
-                    </a>
-
-                    <a href="<?= site_url('DataSI') ?>" class="db-hero is-green" title="Buka Data Penggunaan">
-                        <span class="db-hero-ic"><i class="ti ti-shield-check-filled"></i></span>
-                        <div class="db-hero-isi">
-                            <div class="db-hero-label">Total Data Penggunaan</div>
-                            <div class="db-hero-angka"><?= number_format($totalDataPenggunaan ?? 0) ?></div>
-                            <div class="db-hero-note">Simcard &amp; Nomor Inet</div>
-                        </div>
-                        <!-- hiasan grafik batang -->
-                        <svg class="db-hero-hias" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
-                            <?php foreach ([[150, 70], [180, 50], [210, 85], [240, 35], [270, 60]] as [$x, $y]) : ?>
-                                <rect x="<?= $x ?>" y="<?= $y ?>" width="16" height="<?= 120 - $y ?>" rx="5" fill="rgba(255,255,255,.22)" />
-                            <?php endforeach; ?>
-                        </svg>
-                        <span class="db-hero-go"><i class="ti ti-arrow-right"></i></span>
-                    </a>
-                </div>
 
                 <!-- ===== KARTU TOKO ===== -->
                 <div class="db-toko-grid">
@@ -1169,67 +784,19 @@
                                 <div>
                                     <div class="db-toko-nama"><?= esc($t['nama']) ?></div>
                                     <div class="flex items-center gap-3 mt-1">
-                                        <span class="db-toko-angka"><?= number_format($t['total']) ?></span>
-                                        <span class="db-badge <?= $t['aktif'] > 0 ? 'is-aktif' : 'is-abu' ?>">Aktif</span>
+                                        <span class="db-toko-angka"><?= number_format($t['jml']['total']) ?></span>
                                     </div>
                                 </div>
                                 <i class="ti ti-building-store db-toko-hias" aria-hidden="true"></i>
                             </div>
                             <div class="db-toko-bawah">
-                                <span>Aktif : <b><?= number_format($t['aktif']) ?></b></span>
+                                <span>FO : <b><?= number_format($t['jml']['fo']) ?></b></span>
                                 <span class="db-sep"></span>
-                                <span>Non Aktif : <b><?= number_format($t['non']) ?></b></span>
+                                <span>Modem : <b><?= number_format($t['jml']['modem']) ?></b></span>
+                                <span class="db-sep"></span>
+                                <span>VSAT : <b><?= number_format($t['jml']['vsat']) ?></b></span>
                             </div>
                         </a>
-                    <?php endforeach; ?>
-                </div>
-
-                <!-- ===== DAFTAR ===== -->
-                <div class="db-list-grid">
-                    <!-- Merek Perangkat -->
-                    <div class="db-card db-list">
-                        <div class="db-list-head">
-                            <a href="<?= site_url('Perangkat') ?>" class="db-list-judul"><i class="ti ti-chart-bar is-blue"></i> Merek Perangkat</a>
-                            <div class="db-cari"><i class="ti ti-search"></i><input type="text" placeholder="Cari..." data-cari="merek"></div>
-                        </div>
-                        <div class="db-list-isi custom-scroll" data-daftar="merek">
-                            <?php foreach ($merekPerangkat ?? [] as $mp) : ?>
-                                <div class="db-row">
-                                    <span class="db-avatar"><i class="ti ti-router"></i></span>
-                                    <div class="db-row-teks">
-                                        <b><?= esc($mp['merk_perangkat'] ?: 'Tanpa Merek') ?></b>
-                                        <small>Total perangkat</small>
-                                    </div>
-                                    <span class="db-unit"><?= (int) $mp['jumlah'] ?> unit</span>
-                                </div>
-                            <?php endforeach; ?>
-                            <div class="db-kosong <?= empty($merekPerangkat) ? '' : 'hidden' ?>" data-kosong="Data perangkat belum tersedia">Data perangkat belum tersedia</div>
-                        </div>
-                    </div>
-
-                    <!-- Vendor Non Cellular & Vendor Cellular -->
-                    <?php foreach ($daftarVendor as $i => $dv) : ?>
-                        <div class="db-card db-list">
-                            <div class="db-list-head">
-                                <a href="<?= site_url($dv['url']) ?>" class="db-list-judul"><i class="ti <?= $dv['ikon'] ?> is-blue"></i> <?= esc($dv['judul']) ?></a>
-                                <div class="db-cari"><i class="ti ti-search"></i><input type="text" placeholder="Cari vendor..." data-cari="vendor<?= $i ?>"></div>
-                            </div>
-                            <div class="db-list-isi custom-scroll" data-daftar="vendor<?= $i ?>">
-                                <?php foreach ($dv['data'] as $v) : ?>
-                                    <?php $aktif = $statusAktif($v); ?>
-                                    <div class="db-row">
-                                        <span class="db-avatar is-kecil"><i class="ti ti-user"></i></span>
-                                        <div class="db-row-teks">
-                                            <b title="<?= esc($v['nama_vendor'] ?? '-', 'attr') ?>"><?= esc($v['nama_vendor'] ?? '-') ?></b>
-                                            <small title="<?= esc($v['keterangan'] ?? '-', 'attr') ?>"><?= esc($v['keterangan'] ?? '-') ?></small>
-                                        </div>
-                                        <span class="db-tgl"><i class="<?= $aktif ? 'is-aktif' : 'is-non' ?>"></i><?= !empty($v['created_at']) ? date('d-m-Y H:i', strtotime($v['created_at'])) : '-' ?></span>
-                                        <span class="db-badge-solid <?= $aktif ? 'is-aktif' : 'is-non' ?>"><?= $aktif ? 'Aktif' : 'Non Aktif' ?></span>
-                                    </div>
-                                <?php endforeach; ?>
-                                <div class="db-kosong <?= empty($dv['data']) ? '' : 'hidden' ?>" data-kosong="<?= esc($dv['kosong'], 'attr') ?>"><?= esc($dv['kosong']) ?></div>
-                            </div>
-                        </div>
                     <?php endforeach; ?>
                 </div>
 
@@ -1251,25 +818,6 @@
                 </svg>
             </div>
         </div>
-        <script>
-            // ---- Cari di daftar Merek Perangkat / Vendor (per kartu) ----
-            document.querySelectorAll('[data-cari]').forEach(function(input) {
-                const daftar = document.querySelector('[data-daftar="' + input.dataset.cari + '"]');
-                const baris = daftar.querySelectorAll('.db-row');
-                const kosong = daftar.querySelector('.db-kosong');
-                input.addEventListener('input', function() {
-                    const kata = this.value.toLowerCase().trim();
-                    let tampil = 0;
-                    baris.forEach(function(r) {
-                        const cocok = r.textContent.toLowerCase().includes(kata);
-                        r.style.display = cocok ? '' : 'none';
-                        if (cocok) tampil++;
-                    });
-                    kosong.textContent = baris.length ? 'Data tidak ditemukan' : kosong.dataset.kosong;
-                    kosong.classList.toggle('hidden', tampil > 0);
-                });
-            });
-        </script>
         <script>
             // ---- Sidebar toggle ----
             let collapsed = false;

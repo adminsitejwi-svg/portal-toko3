@@ -175,24 +175,24 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('Jns_perangkat/delete/(:num)', 'Jns_perangkat::delete/$1');
     $routes->get('Jns_perangkat/show/(:num)', 'Jns_perangkat::show/$1');
 
-    $routes->get('Alfamidi', [Alfamidi::class, 'index']);
-    $routes->get('Alfamidi/create', 'Alfamidi::create');
+    $routes->get('Alfamidi', 'Alfamidi::index');
+    $routes->get('Alfamidi/FormTambahRKD/(fo|modem|vsat)', 'Alfamidi::create/$1');
     $routes->post('Alfamidi/save', 'Alfamidi::save');
-    $routes->get('Alfamidi/delete/(:num)', 'Alfamidi::delete/$1');
-    $routes->get('Alfamidi/edit/(:num)', 'Alfamidi::edit/$1');
-    $routes->get('Alfamidi/view/(:num)', 'Alfamidi::view/$1');
+    $routes->get('Alfamidi/FormEditRKD/(:num)', 'Alfamidi::edit/$1');
     $routes->post('Alfamidi/update', 'Alfamidi::update');
-    $routes->get('Alfamidi/file/(:segment)', 'Alfamidi::serveFile/$1');
+    $routes->post('Alfamidi/import', 'Alfamidi::import');
+    $routes->post('Alfamidi/exportExcel', 'Alfamidi::exportExcel');
+    $routes->get('Alfamidi/delete/(:num)', 'Alfamidi::delete/$1');
     $routes->get('Alfamidi/getMapData', 'Alfamidi::getMapData');
 
-    $routes->get('Lawson', [Lawson::class, 'index']);
-    $routes->get('Lawson/create', 'Lawson::create');
+    $routes->get('Lawson', 'Lawson::index');
+    $routes->get('Lawson/FormTambahRKD/(fo|modem|vsat)', 'Lawson::create/$1');
     $routes->post('Lawson/save', 'Lawson::save');
-    $routes->get('Lawson/delete/(:num)', 'Lawson::delete/$1');
-    $routes->get('Lawson/edit/(:num)', 'Lawson::edit/$1');
-    $routes->get('Lawson/view/(:num)', 'Lawson::view/$1');
+    $routes->get('Lawson/FormEditRKD/(:num)', 'Lawson::edit/$1');
     $routes->post('Lawson/update', 'Lawson::update');
-    $routes->get('Lawson/file/(:segment)', 'Lawson::serveFile/$1');
+    $routes->post('Lawson/import', 'Lawson::import');
+    $routes->post('Lawson/exportExcel', 'Lawson::exportExcel');
+    $routes->get('Lawson/delete/(:num)', 'Lawson::delete/$1');
     $routes->get('Lawson/getMapData', 'Lawson::getMapData');
 
     $routes->get('Alfamart', [Alfamart::class, 'index']);

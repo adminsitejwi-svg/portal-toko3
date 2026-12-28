@@ -29,33 +29,7 @@ class HakAkses extends BaseConfig
         'Data Toko JWI Group' => [
             'Alfamidi'        => 'Data Toko - Alfamidi',
             'Lawson'          => 'Data Toko - Lawson',
-            'Alfamart'        => 'Data Toko - Alfamart',
-            'DataSI'          => 'Data Penggunaan - Simcard',
-            'NMRInet'         => 'Data Penggunaan - Nomor Inet',
-            'Perangkat'       => 'Master Data - Merek Perangkat',
-            'Jns_perangkat'   => 'Master Data - Jenis Perangkat',
-            'TypePerangkat'   => 'Master Data - Type Perangkat',
-            'Vendor'          => 'Master Data - Vendor Non Celullar',
-            'VendorCelulllar' => 'Master Data - Vendor Celulllar',
-            'LayananVendor'   => 'Master Data - Layanan Vendor',
-            'DCAdmin'         => 'Master Data - DC',
-            'MediaKoneksi'    => 'Master Data - Media Koneksi',
-            'PemilikProject'  => 'Master Data - Pemilik Projek',
-            'Pelanggan'       => 'Master Data - Kategori Pelanggan',
-            'NomorInet'       => 'Master Data - Nomor INET',
-            'QuotaSIMCARD'    => 'Master Data - Kuota Simcard',
-            'VPN'             => 'Master Data - VPN',
             'Map'             => 'Lokasi',
-        ],
-        'Activation' => [
-            'Spk'          => 'SPK',
-            'SuratTugas'   => 'Surat Tugas',
-            'BastCorporate' => 'BAST - Corporate',
-            'BastAlfamidi' => 'BAST - Alfamidi',
-            'BastLawson'   => 'BAST - Lawson',
-            'BastAlfamart' => 'BAST - Alfamart',
-            'BastDandan'   => 'BAST - Dandan',
-            'PksContract'  => 'PKS & Contract',
         ],
         'NOC Operation' => [
             'RFO'                   => 'RFO',
@@ -83,7 +57,6 @@ class HakAkses extends BaseConfig
             'DataCctv'              => 'Data Teknis - Data CCTV',
             'IpPublic'              => 'Data Teknis - Data IP Addres',
             'IpPrivate'             => 'Data Teknis - IP Private',
-            'RekapDataMidi'         => 'Data Teknis - Rekap Data Toko',
             'FtpClient'             => 'Data Teknis - FTP Client',
             'DataOdcOdp'            => 'Data Teknis - Data ODC & ODP',
             'Kmz'                   => 'Data Teknis - KMZ',
@@ -136,6 +109,7 @@ class HakAkses extends BaseConfig
      */
     public array $khususAdmin = [
         'HakAkses',
+        'Keamanan', // hasil pemindaian malware (halamannya hanya ada di hosting)
         'Terminal', // alat jaringan & SSH ke perangkat
         'register',
         'settings/delete',
@@ -145,8 +119,25 @@ class HakAkses extends BaseConfig
         'Request/kelola', // buat / ubah / hapus request + lihat & review jawaban
     ];
 
+    /**
+     * Halaman yang menunya dihilangkan dari sidebar (2026-12-28, lihat <style id="menu-nonaktif"> di partials/theme).
+     * Tidak tampil di halaman Hak Akses dan hanya bisa dibuka Administrator, walaupun akses lamanya masih ada di database.
+     * Untuk mengaktifkan lagi: hapus dari daftar ini, daftarkan di $grup, dan hapus barisnya di partials/theme.
+     *
+     * @var list<string>
+     */
+    public array $menuNonaktif = [
+        // Data Toko, Data Penggunaan, Data Teknis
+        'Alfamart', 'DataSI', 'NMRInet', 'RekapDataMidi',
+        // Master Data
+        'Perangkat', 'Jns_perangkat', 'TypePerangkat', 'Vendor', 'VendorCelulllar', 'LayananVendor', 'DCAdmin',
+        'MediaKoneksi', 'PemilikProject', 'Pelanggan', 'NomorInet', 'QuotaSIMCARD', 'VPN',
+        // Activation
+        'Spk', 'SuratTugas', 'BastCorporate', 'BastAlfamidi', 'BastLawson', 'BastAlfamart', 'BastDandan', 'PksContract',
+    ];
+
     /** Halaman default role Support & User saat SQL pertama kali dijalankan. */
-    public array $defaultRoleBiasa = ['RekapDataMidi'];
+    public array $defaultRoleBiasa = ['Alfamidi', 'Lawson'];
 
     /** Semua kunci halaman yang bisa diatur (urut sesuai sidebar). */
     public function semuaHalaman(): array

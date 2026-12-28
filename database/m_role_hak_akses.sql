@@ -48,15 +48,15 @@ ALTER TABLE `login`
 -- role bawaan
 INSERT IGNORE INTO `m_role` (`nama`, `keterangan`, `is_admin`, `created_at`) VALUES
   ('Administrator', 'Bisa membuka semua halaman dan mengatur Hak Akses', 1, NOW()),
-  ('Support',       'Default: Rekap Data Toko + Informasi',              0, NOW()),
-  ('User',          'Default: Rekap Data Toko + Informasi (role akun baru)', 0, NOW());
+  ('Support',       'Default: Data Toko + Informasi',              0, NOW()),
+  ('User',          'Default: Data Toko + Informasi (role akun baru)', 0, NOW());
 
--- halaman default Support & User: Rekap Data Toko + Informasi (Profile, Pengguna, Change Log)
+-- halaman default Support & User: Data Toko (Alfamidi, Lawson) + Informasi (Profile, Pengguna, Change Log)
 -- (semuanya bisa diubah Administrator lewat menu Hak Akses)
 INSERT IGNORE INTO `m_role_akses` (`role_id`, `halaman`)
   SELECT r.`id`, h.`halaman`
     FROM `m_role` r
-    JOIN (SELECT 'RekapDataMidi' AS `halaman` UNION ALL SELECT 'Profile' UNION ALL SELECT 'settings' UNION ALL SELECT 'Logs') h
+    JOIN (SELECT 'Alfamidi' AS `halaman` UNION ALL SELECT 'Lawson' UNION ALL SELECT 'Profile' UNION ALL SELECT 'settings' UNION ALL SELECT 'Logs') h
    WHERE r.`nama` IN ('Support', 'User');
 
 -- akun lama -> Administrator

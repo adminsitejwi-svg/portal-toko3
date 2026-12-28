@@ -170,4 +170,19 @@ class RekapDataTokoModel extends Model
     {
         return array_keys(array_filter(self::ISIAN, static fn ($d) => $d[1] === 'dok'));
     }
+
+    /** Jumlah data per koneksi untuk Beranda: ['total' => n, 'fo' => n, 'modem' => n, 'vsat' => n]. */
+    public function ringkasan(): array
+    {
+        $hasil = ['total' => 0] + array_fill_keys(array_keys(self::BAGIAN), 0);
+        if (! $this->db->tableExists($this->table)) {
+            return $hasil; // SQL belum dijalankan
+        }
+        foreach ($this->db->table($this->table)->select('kategori, COUNT(*) AS jml')->groupBy('kategori')->get()->getResultArray() as $r) {
+            $hasil[$r['kategori']] = (int) $r['jml'];
+            $hasil['total'] += (int) $r['jml'];
+        }
+
+        return $hasil;
+    }
 }

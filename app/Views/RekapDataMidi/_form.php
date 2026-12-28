@@ -1,6 +1,6 @@
 <?php
 // Isi form tambah/edit Rekap Data Toko. Dipakai FormTambahRKD.php & FormEditRKD.php.
-// Variabel: $bagian (fo/modem/vsat), $row (kosong = tambah data)
+// Variabel: $bagian (fo/modem/vsat), $row (kosong = tambah data), $route, $judulHal, $daftarToko, $uploadPath, $pakaiTitik
 use App\Models\RekapDataTokoModel as Rekap;
 
 $info     = Rekap::BAGIAN[$bagian];
@@ -8,8 +8,8 @@ $isEdit   = ! empty($row['id']);
 $nilai    = static fn (string $f, string $awal = '') => (string) old($f, $row[$f] ?? $awal, false);
 $inputCls = 'w-full min-h-[46px] px-4 py-3 text-sm border border-[#e3e8ee] rounded-lg text-[#3b4754] bg-white focus:border-primary-500 outline-none';
 
-// Dokumen tersimpan sebagai file upload (uploads/rekap_toko/...) atau link/teks (mis. Google Drive)
-$isLocalDoc = static fn ($p) => is_string($p) && str_starts_with($p, 'uploads/rekap_toko/');
+// Dokumen tersimpan sebagai file upload ($uploadPath) atau link/teks (mis. Google Drive)
+$isLocalDoc = static fn ($p) => is_string($p) && str_starts_with($p, $uploadPath);
 
 // Dropdown dengan pilihan "Isi Manual": [pilihan terpilih, isi manual]
 $pilihan = static function (string $f, array $daftar) use ($row): array {
@@ -56,10 +56,10 @@ $contoh = [
             <span class="rfo-title-ic is-blue"><i class="ti <?= $isEdit ? 'ti-edit' : 'ti-file-plus' ?>"></i></span>
             <div>
                 <h1 class="rfo-title"><?= $isEdit ? 'Edit' : 'Form' ?> <?= esc($info['nama']) ?></h1>
-                <p class="rfo-subtitle">Rekap Data Toko</p>
+                <p class="rfo-subtitle"><?= esc($judulHal) ?></p>
             </div>
         </div>
-        <a href="<?= site_url($info['url']) ?>" class="rfo-btn rfo-btn-gray">
+        <a href="<?= site_url($route) ?>" class="rfo-btn rfo-btn-gray">
             <i class="ti ti-arrow-left"></i> Kembali
         </a>
     </div>
@@ -77,7 +77,7 @@ $contoh = [
     <?php endif; ?>
 
     <div class="rfo-panel rfo-form">
-        <form action="<?= site_url($isEdit ? 'RekapDataMidi/update' : 'RekapDataMidi/save') ?>" method="POST" enctype="multipart/form-data" id="reportForm">
+        <form action="<?= site_url($route . ($isEdit ? '/update' : '/save')) ?>" method="POST" enctype="multipart/form-data" id="reportForm">
             <?= csrf_field() ?>
             <?php if ($isEdit) : ?>
                 <input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
@@ -117,8 +117,10 @@ $contoh = [
                 <div class="form-group">
                     <label>Toko <span style="color:red">*</span></label>
                     <select name="toko" id="r_toko" required class="<?= $inputCls ?>">
-                        <option value="">-- Pilih Toko --</option>
-                        <?php foreach (Rekap::TOKO as $t) : ?>
+                        <?php if (count($daftarToko) > 1) : ?>
+                            <option value="">-- Pilih Toko --</option>
+                        <?php endif; ?>
+                        <?php foreach ($daftarToko as $t) : ?>
                             <option value="<?= esc($t, 'attr') ?>" <?= $nilai('toko') === $t ? 'selected' : '' ?>><?= esc($t) ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -191,10 +193,20 @@ $contoh = [
                             </div>
 
                         <?php elseif ($jenis === 'area') : ?>
+                            <?php
+                            // Data Toko: titik koordinat yang wajib, alamat jadi keterangan tambahan
+                            if ($pakaiTitik) {
+                                [$judul, $wajib] = ['Alamat / Patokan (opsional)', false];
+                                echo view('RekapDataMidi/_titik', [
+                                    'inputCls' => $inputCls,
+                                    'titik'    => $nilai('titik', isset($row['latitude']) ? $row['latitude'] . ', ' . $row['longitude'] : ''),
+                                ]);
+                            }
+                            ?>
                             <div class="form-group md:col-span-2">
                                 <label><?= esc($judul) ?> <?php if ($wajib) : ?><span style="color:red">*</span><?php endif; ?></label>
                                 <textarea name="<?= $f ?>" id="r_<?= $f ?>" rows="3" <?= $wajib ? 'required' : '' ?>
-                                    placeholder="Masukkan Link Sharelock Google Maps, Titik Koordinat, atau Alamat Lengkap Toko" class="<?= $inputCls ?>"><?= esc($nilai($f)) ?></textarea>
+                                    placeholder="<?= $pakaiTitik ? 'Masukkan alamat lengkap atau patokan toko' : 'Masukkan Link Sharelock Google Maps, Titik Koordinat, atau Alamat Lengkap Toko' ?>" class="<?= $inputCls ?>"><?= esc($nilai($f)) ?></textarea>
                             </div>
 
                         <?php else : ?>
@@ -214,7 +226,7 @@ $contoh = [
 
             <div class="d-flex">
                 <button type="submit"><i class="ti ti-device-floppy"></i> <?= $isEdit ? 'Update' : 'Simpan' ?></button>
-                <button type="button" class="btn-back" onclick="window.location.href='<?= site_url($info['url']) ?>'"><i class="ti ti-arrow-left"></i> Kembali</button>
+                <button type="button" class="btn-back" onclick="window.location.href='<?= site_url($route) ?>'"><i class="ti ti-arrow-left"></i> Kembali</button>
             </div>
         </form>
     </div>

@@ -95,8 +95,10 @@ class DataExportService
         'd_catatan'                 => 'Daily Report - Catatan',
         'd_follow_up'               => 'Daily Report - Follow Up',
         'd_aktivasi'                => 'Daily Report - Aktivasi',
-        'd_midi'             => 'Alfamidi',
-        'd_lawson'           => 'Lawson',
+        'd_toko_midi'        => 'Alfamidi',
+        'd_toko_lawson'      => 'Lawson',
+        'd_midi'             => 'Alfamidi (data lama)',
+        'd_lawson'           => 'Lawson (data lama)',
         'd_alfamart'         => 'Alfamart',
         'd_simcard'          => 'Data SI (Simcard)',
         'd_nomor_inet'       => 'Nomor Inet (Data Penggunaan)',
@@ -106,7 +108,10 @@ class DataExportService
     ];
 
     /** Tabel Data Toko — dapat folder "foto" berisi lampiran asli, bukan PDF. */
-    private const TOKO_TABLES = ['d_midi', 'd_lawson', 'd_alfamart', 'rekap_data_toko'];
+    private const TOKO_TABLES = ['d_midi', 'd_lawson', 'd_alfamart', 'rekap_data_toko', 'd_toko_midi', 'd_toko_lawson'];
+
+    /** Tabel dengan isian Rekap Data Toko: fotonya di public/uploads/, bukan upload_lampiran. */
+    private const REKAP_TABLES = ['rekap_data_toko', 'd_toko_midi', 'd_toko_lawson'];
 
     /**
      * Data Topologi: kolom `xml` (isi diagram draw.io) bisa sangat panjang (> batas 32.767 karakter
@@ -203,7 +208,9 @@ class DataExportService
         $isToko     = in_array($table, self::TOKO_TABLES, true);
         $photoCount = 0;
         if ($includePhotos && $isToko) {
-            $photoCount = $this->exportPhotos($folder, $rows);
+            $photoCount = in_array($table, self::REKAP_TABLES, true)
+                ? $this->exportRekapPhotos($folder, $rows)
+                : $this->exportPhotos($folder, $rows);
         }
 
         $extraNotes = [];
@@ -386,19 +393,20 @@ class DataExportService
     {
         $photoDir   = $pageFolder . DIRECTORY_SEPARATOR . 'foto';
         $copied     = 0;
-        $fileFields = ['foto_sn_fortigate', 'sn_ont_fo', 'foto_imei_modem_1'];
+        $fileFields = ['foto_sn_fortigate', 'sn_ont_fo', 'foto_imei_modem_1', 'foto_imei_modem_2'];
 
         foreach ($rows as $row) {
             $storeCode = $this->slug((string) ($row['kode_toko'] ?? ('id-' . ($row['id'] ?? '0'))));
 
             foreach ($fileFields as $field) {
                 $relPath = trim((string) ($row[$field] ?? ''));
-                if ($relPath === '') {
+                // hanya file hasil upload; link / teks dilewati (proteksi path traversal)
+                if (! preg_match('~^uploads/(rekap_toko|toko_midi|toko_lawson)/[^/\\\\]+$~', $relPath)) {
                     continue;
                 }
 
                 $filename = basename($relPath);
-                $source   = FCPATH . 'uploads' . DIRECTORY_SEPARATOR . 'rekap_toko' . DIRECTORY_SEPARATOR . $filename;
+                $source   = FCPATH . $relPath;
 
                 if ($filename === '' || ! is_file($source)) {
                     continue;

@@ -7,8 +7,18 @@ use App\Models\RekapDataTokoModel;
 
 // Halaman Rekap Data Toko, dibagi 3 tab: FO + Modem 2, Modem 1 + Modem 2, VSAT + Modem.
 // Susunan form & kolom tiap tab diatur di RekapDataTokoModel::BAGIAN.
+// Dipakai juga oleh Data Toko > Alfamidi & Lawson (App\Controllers\DataToko) dengan tabel masing-masing.
 class RekapDataMidi extends BaseController
 {
+    protected string $modelClass = RekapDataTokoModel::class;
+    protected string $tabel      = 'rekap_data_toko';
+    protected string $route      = 'RekapDataMidi';   // alamat halaman
+    protected string $judul      = 'Rekap Data Toko';
+    protected ?string $toko      = null;              // diisi = halaman khusus satu toko (Midi / Lawson)
+    protected string $fileSql    = 'Jalankan blok UPDATE 2026-11-24 di database/rekap_data_toko.sql.';
+
+    protected bool $pakaiTitik   = false;             // true = ada isian Titik Koordinat (DataToko)
+
     protected $rekapModel;
     protected $uploadPath = 'uploads/rekap_toko/'; // Lokasi di dalam folder public/
 
@@ -16,7 +26,7 @@ class RekapDataMidi extends BaseController
 
     public function __construct()
     {
-        $this->rekapModel = new RekapDataTokoModel();
+        $this->rekapModel = new $this->modelClass();
         helper('activity');
     }
 
@@ -26,8 +36,8 @@ class RekapDataMidi extends BaseController
     {
         $siap = $this->siap();
 
-        return view('RekapDataMidi/index', [
-            'title'      => 'Rekap Data Toko',
+        return view('RekapDataMidi/index', $this->halaman() + [
+            'title'      => $this->judul,
             'siap'       => $siap,
             'rekap_list' => $siap
                 ? $this->rekapModel->orderBy('id', 'ASC')->findAll() // urut sesuai file import (baris 1 s/d akhir)
@@ -42,8 +52,8 @@ class RekapDataMidi extends BaseController
             return $this->belumSiap();
         }
 
-        return view('RekapDataMidi/FormTambahRKD', [
-            'title'  => 'Form Rekap Data Toko',
+        return view('RekapDataMidi/FormTambahRKD', $this->halaman() + [
+            'title'  => 'Form ' . $this->judul,
             'bagian' => $bagian,
             'row'    => [],
         ]);
@@ -58,11 +68,11 @@ class RekapDataMidi extends BaseController
 
         $row = $this->rekapModel->find($id);
         if (! $row) {
-            return redirect()->to(site_url('RekapDataMidi'))->with('error', 'Data rekap toko tidak ditemukan.');
+            return redirect()->to(site_url($this->route))->with('error', 'Data rekap toko tidak ditemukan.');
         }
 
-        return view('RekapDataMidi/FormEditRKD', [
-            'title'  => 'Edit Rekap Data Toko',
+        return view('RekapDataMidi/FormEditRKD', $this->halaman() + [
+            'title'  => 'Edit ' . $this->judul,
             'bagian' => $row['kategori'],
             'row'    => $row,
         ]);
@@ -77,7 +87,7 @@ class RekapDataMidi extends BaseController
 
         $bagian = (string) $this->request->getPost('kategori');
         if (! isset(RekapDataTokoModel::BAGIAN[$bagian])) {
-            return redirect()->to(site_url('RekapDataMidi'))->with('error', 'Bagian rekap data toko tidak dikenal.');
+            return redirect()->to(site_url($this->route))->with('error', 'Bagian rekap data toko tidak dikenal.');
         }
 
         $fields = $this->collectFields($bagian);
@@ -89,7 +99,7 @@ class RekapDataMidi extends BaseController
         $data = ['kategori' => $bagian] + $fields + $this->collectDok($bagian, $fields['kode_toko']);
 
         $id = $this->rekapModel->insert($data);
-        log_activity('create', 'rekap_data_toko', $id, null, null, $data);
+        log_activity('create', $this->tabel, $id, null, null, $data);
 
         return redirect()->to($this->urlBagian($bagian))
             ->with('success', 'Data ' . RekapDataTokoModel::BAGIAN[$bagian]['nama'] . ' berhasil ditambahkan.');
@@ -105,7 +115,7 @@ class RekapDataMidi extends BaseController
         $id       = $this->request->getPost('id');
         $existing = $id ? $this->rekapModel->find((int) $id) : null;
         if (! $existing) {
-            return redirect()->to(site_url('RekapDataMidi'))->with('error', 'Data tidak ditemukan.');
+            return redirect()->to(site_url($this->route))->with('error', 'Data tidak ditemukan.');
         }
 
         $bagian = $existing['kategori'];
@@ -118,7 +128,7 @@ class RekapDataMidi extends BaseController
         $data = $fields + $this->collectDok($bagian, $fields['kode_toko'], $existing);
 
         $this->rekapModel->update($existing['id'], $data);
-        log_activity('update', 'rekap_data_toko', $existing['id'], null, $existing, $data);
+        log_activity('update', $this->tabel, $existing['id'], null, $existing, $data);
 
         return redirect()->to($this->urlBagian($bagian))
             ->with('success', 'Data ' . RekapDataTokoModel::BAGIAN[$bagian]['nama'] . ' berhasil diperbarui.');
@@ -129,14 +139,14 @@ class RekapDataMidi extends BaseController
     {
         $existing = $this->rekapModel->find($id);
         if (! $existing) {
-            return redirect()->to(site_url('RekapDataMidi'))->with('error', 'Data tidak ditemukan.');
+            return redirect()->to(site_url($this->route))->with('error', 'Data tidak ditemukan.');
         }
 
         foreach (RekapDataTokoModel::kolomDok() as $f) {
             $this->deleteFileIfExists($existing[$f] ?? null);
         }
         $this->rekapModel->delete($id);
-        log_activity('delete', 'rekap_data_toko', $id, null, $existing, null);
+        log_activity('delete', $this->tabel, $id, null, $existing, null);
 
         $bagian = $existing['kategori'] ?? 'fo';
 
@@ -145,25 +155,45 @@ class RekapDataMidi extends BaseController
     }
 
     // Kolom `kategori` baru ada setelah blok UPDATE 2026-11-24 di database/rekap_data_toko.sql dijalankan
-    private function siap(): bool
+    protected function siap(): bool
     {
-        return \Config\Database::connect()->fieldExists('kategori', 'rekap_data_toko');
+        $db = \Config\Database::connect();
+
+        return $db->tableExists($this->tabel) && $db->fieldExists('kategori', $this->tabel);
+    }
+
+    // Data halaman untuk view (alamat, judul, pilihan toko, folder upload)
+    private function halaman(): array
+    {
+        return [
+            'route'      => $this->route,
+            'judul'      => $this->judul,
+            'daftarToko' => $this->daftarToko(),
+            'uploadPath' => $this->uploadPath,
+            'fileSql'    => $this->fileSql,
+            'pakaiTitik' => $this->pakaiTitik,
+        ];
+    }
+
+    private function daftarToko(): array
+    {
+        return $this->toko === null ? RekapDataTokoModel::TOKO : [$this->toko];
     }
 
     private function belumSiap()
     {
-        return redirect()->to(site_url('RekapDataMidi'))
-            ->with('error', 'Database belum diperbarui. Jalankan blok UPDATE 2026-11-24 di database/rekap_data_toko.sql.');
+        return redirect()->to(site_url($this->route))
+            ->with('error', 'Database belum diperbarui. ' . $this->fileSql);
     }
 
     // semua bagian kembali ke tabel gabungan
     private function urlBagian(string $bagian): string
     {
-        return site_url('RekapDataMidi');
+        return site_url($this->route);
     }
 
     // Isian form satu bagian (selain dokumen)
-    private function collectFields(string $bagian): array
+    protected function collectFields(string $bagian): array
     {
         $post = fn (string $k) => trim((string) $this->request->getPost($k));
         // dropdown dengan pilihan "Isi Manual"
@@ -186,7 +216,7 @@ class RekapDataMidi extends BaseController
     }
 
     // Periksa isian & file sebelum disimpan. Hasil: daftar pesan salah (kosong = lolos)
-    private function cekIsian(string $bagian, array $fields, array $existing = []): array
+    protected function cekIsian(string $bagian, array $fields, array $existing = []): array
     {
         // perusahaan lama yang sudah tidak ada di pilihan tetap boleh saat data lamanya diedit
         $perusahaan = array_filter(array_merge(RekapDataTokoModel::PERUSAHAAN, [$existing['perusahaan'] ?? '']), 'strlen');
@@ -195,7 +225,7 @@ class RekapDataMidi extends BaseController
             'nama_pengisi' => ['label' => 'Nama Pengisi', 'rules' => 'required|max_length[100]'],
             'perusahaan'   => ['label' => 'Perusahaan', 'rules' => 'required|in_list[' . implode(',', $perusahaan) . ']'],
             'tanggal'      => ['label' => 'Tanggal', 'rules' => 'required|valid_date[Y-m-d]'],
-            'toko'         => ['label' => 'Toko', 'rules' => 'required|in_list[' . implode(',', RekapDataTokoModel::TOKO) . ']'],
+            'toko'         => ['label' => 'Toko', 'rules' => 'required|in_list[' . implode(',', $this->daftarToko()) . ']'],
             'branch'       => ['label' => 'Branch', 'rules' => 'required|max_length[100]'],
             'kode_toko'    => ['label' => 'Kode Toko', 'rules' => 'required|max_length[50]'],
             'nama_toko'    => ['label' => 'Nama Toko', 'rules' => 'required|max_length[150]'],
@@ -265,7 +295,7 @@ class RekapDataMidi extends BaseController
     public function import()
     {
         if (! $this->siap()) {
-            return $this->importError('Database belum diperbarui. Jalankan blok UPDATE 2026-11-24 di database/rekap_data_toko.sql.');
+            return $this->importError('Database belum diperbarui. ' . $this->fileSql);
         }
         $bagian = (string) $this->request->getPost('kategori');
         if (! isset(RekapDataTokoModel::BAGIAN[$bagian])) {
@@ -416,6 +446,10 @@ class RekapDataMidi extends BaseController
                 $tidakDikenal[] = 'Baris ' . $r . ' (' . $kode . '): toko "' . $tokoRaw . '" tidak dikenal';
                 continue;
             }
+            if (! in_array($toko, $this->daftarToko(), true)) {
+                $tidakDikenal[] = 'Baris ' . $r . ' (' . $kode . '): toko ' . $toko . ', bukan ' . $this->toko;
+                continue;
+            }
 
             $tgl = $tanggal($r);
             if ($tgl === null) {
@@ -455,6 +489,7 @@ class RekapDataMidi extends BaseController
             return $this->importError('Tidak ada data toko yang bisa dibaca dari sheet "' . trim($sheet->getTitle()) . '".');
         }
 
+        $data  = $this->lengkapiImport($data);
         $ganti = $this->request->getPost('mode') !== 'tambah';
 
         $db = \Config\Database::connect();
@@ -496,7 +531,7 @@ class RekapDataMidi extends BaseController
             $baru[] = $d + ['created_at' => $now, 'updated_at' => $now];
         }
         foreach (array_chunk($baru, 200) as $chunk) {
-            $db->table('rekap_data_toko')->insertBatch($chunk);
+            $db->table($this->tabel)->insertBatch($chunk);
         }
 
         $db->transComplete();
@@ -505,12 +540,16 @@ class RekapDataMidi extends BaseController
         }
 
         $masuk = count($baru);
-        log_activity('create', 'rekap_data_toko', null, 'Import Excel ' . $masuk . ' data rekap toko ' . $namaBagian . ' (' . $perusahaan . ')'
+        log_activity('create', $this->tabel, null, 'Import Excel ' . $masuk . ' ' . $this->judul . ' ' . $namaBagian . ' (' . $perusahaan . ')'
             . ($ganti ? ', mengganti ' . $dihapus . ' data lama' : ''));
 
         $pesan = $masuk . ' data ' . $namaBagian . ' ' . $perusahaan . ' berhasil diimport';
         if ($dilewati) {
             $pesan .= ', ' . $dilewati . ' dilewati (kode toko & tanggal sudah ada)';
+        }
+        $tanpaTitik = $this->pakaiTitik ? count(array_filter($baru, static fn ($d) => $d['latitude'] === null)) : 0;
+        if ($tanpaTitik) {
+            $pesan .= ', ' . $tanpaTitik . ' belum punya titik koordinat (lengkapi lewat Edit)';
         }
         session()->setFlashdata('success', esc($pesan));
 
@@ -531,9 +570,9 @@ class RekapDataMidi extends BaseController
         $bagian = (string) $this->request->getPost('kategori');
         $semua  = $bagian === 'semua'; // tabel gabungan FO, Modem & VSAT
         if (! $ids || (! $semua && ! isset(RekapDataTokoModel::BAGIAN[$bagian]))) {
-            return redirect()->to(site_url('RekapDataMidi'))->with('error', 'Tidak ada data yang bisa diexport.');
+            return redirect()->to(site_url($this->route))->with('error', 'Tidak ada data yang bisa diexport.');
         }
-        $judulFile = $semua ? 'Rekap Data Toko' : 'Rekap Data Toko - ' . RekapDataTokoModel::BAGIAN[$bagian]['nama'];
+        $judulFile = $semua ? $this->judul : $this->judul . ' - ' . RekapDataTokoModel::BAGIAN[$bagian]['nama'];
 
         $byId = [];
         foreach (array_chunk($ids, 500) as $chunk) {
@@ -558,12 +597,15 @@ class RekapDataMidi extends BaseController
                 $kolom[RekapDataTokoModel::ISIAN[$k][3] . ' (data lama)'] = [$k, 22];
             }
         }
+        if ($this->pakaiTitik) {
+            $kolom['Titik Koordinat'] = ['__titik', 26];
+        }
         $docFields = RekapDataTokoModel::kolomDok();
         $imgExt    = ['jpg', 'jpeg', 'png', 'gif'];
 
         $book  = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $book->getActiveSheet();
-        $sheet->setTitle($semua ? 'Rekap Data Toko' : RekapDataTokoModel::BAGIAN[$bagian]['nama']);
+        $sheet->setTitle($semua ? $this->judul : RekapDataTokoModel::BAGIAN[$bagian]['nama']);
         $C = static fn (int $i) => \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
         $last = $C(count($kolom));
 
@@ -594,6 +636,16 @@ class RekapDataMidi extends BaseController
                 $c++;
                 if ($field === null) {
                     $sheet->setCellValue($cell, $no + 1);
+                    continue;
+                }
+
+                if ($field === '__titik') {
+                    if ($row['latitude'] !== null) {
+                        $titik = $row['latitude'] . ', ' . $row['longitude'];
+                        $sheet->setCellValue($cell, $titik);
+                        $sheet->getCell($cell)->getHyperlink()->setUrl('https://www.google.com/maps?q=' . $row['latitude'] . ',' . $row['longitude']);
+                        $sheet->getStyle($cell)->applyFromArray($linkStyle);
+                    }
                     continue;
                 }
 
@@ -667,6 +719,12 @@ class RekapDataMidi extends BaseController
             ->setBody($isi);
     }
 
+    // Tambahan data per baris sebelum hasil import disimpan (dipakai DataToko)
+    protected function lengkapiImport(array $data): array
+    {
+        return $data;
+    }
+
     private function importError(string $message)
     {
         return $this->response->setStatusCode(422)
@@ -711,7 +769,7 @@ class RekapDataMidi extends BaseController
         return $this->handleUpload($this->request->getFile($field), $prefix, $old);
     }
 
-    // Hanya file hasil upload (uploads/rekap_toko/...) yang boleh dihapus, bukan link/teks
+    // Hanya file hasil upload (folder $uploadPath) yang boleh dihapus, bukan link/teks
     private function isLocalFile(?string $filePath): bool
     {
         return !empty($filePath)

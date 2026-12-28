@@ -104,6 +104,8 @@ if (! function_exists('activity_label_action')) {
         function activity_page_name(?string $tableName): string
         {
             $map = [
+                'd_toko_midi'          => 'Alfamidi',
+                'd_toko_lawson'        => 'Lawson',
                 'd_midi'               => 'Alfamidi',
                 'd_lawson'             => 'Lawson',
                 'd_alfamart'           => 'Alfamart',

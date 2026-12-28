@@ -6,7 +6,7 @@
     <link rel="icon" type="image/png" href="<?= base_url('favicon-N.png') ?>?v=4">
     <link rel="shortcut icon" type="image/png" href="<?= base_url('favicon-N.png') ?>?v=4">
     <link rel="apple-touch-icon" href="<?= base_url('favicon-N.png') ?>?v=4">
-    <title>Rekap Data Toko</title>
+    <title><?= esc($judul) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <?= csrf_meta() ?>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -584,7 +584,7 @@
                         <span class="flex-1">Data Teknis NOC</span>
                         <i data-feather="chevron-right" class="arrow w-4 h-4 transition-transform"></i>
                     </a>
-                    <ul class="submenu open bg-black/20">
+                    <ul class="submenu <?= $route === 'RekapDataMidi' ? 'open' : '' ?> bg-black/20">
                         <li><a href="<?= site_url('DataRakDC') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Data Rak DC</a></li>
                         <li><a href="<?= site_url('Interkoneksi') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Data Center &amp; Interkoneksi</a></li>
                         <li><a href="<?= site_url('Vlan') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Data VLAN</a></li>
@@ -719,8 +719,8 @@
                     <div class="flex items-center gap-4">
                         <span class="rfo-title-ic is-green"><i class="ti ti-report-analytics"></i></span>
                         <div>
-                            <h1 class="rfo-title">Rekap Data Toko</h1>
-                            <p class="rfo-subtitle">Rekap data toko FO, Modem &amp; VSAT SAT Group</p>
+                            <h1 class="rfo-title"><?= esc($judul) ?></h1>
+                            <p class="rfo-subtitle"><?= $route === 'RekapDataMidi' ? 'Rekap data toko' : esc($judul) ?> FO, Modem &amp; VSAT SAT Group</p>
                         </div>
                     </div>
                     <?php if ($siap) : ?>
@@ -737,7 +737,7 @@
 
             <?php if (! $siap) : ?>
                 <div class="mb-4 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-                    <i class="ti ti-alert-circle"></i> Database belum diperbarui. Jalankan blok <b>UPDATE 2026-11-24</b> di <b>database/rekap_data_toko.sql</b>.
+                    <i class="ti ti-alert-circle"></i> Database belum diperbarui. <?= esc($fileSql) ?>
                 </div>
             <?php endif; ?>
 
@@ -771,9 +771,9 @@
                                     <option value="<?= esc($b['nama'], 'attr') ?>"><?= esc($b['nama']) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <select id="filterToko" class="filter-select" title="Filter Toko">
+                            <select id="filterToko" class="filter-select <?= count($daftarToko) > 1 ? '' : 'hidden' ?>" title="Filter Toko">
                                 <option value="">Semua Toko</option>
-                                <?php foreach (\App\Models\RekapDataTokoModel::TOKO as $t) : ?>
+                                <?php foreach ($daftarToko as $t) : ?>
                                     <option value="<?= esc($t, 'attr') ?>"><?= esc($t) ?></option>
                                 <?php endforeach; ?>
                             </select>
@@ -818,6 +818,9 @@
                                     <?php foreach ($kolom as $k) : ?>
                                         <th><?= esc($isian[$k][3]) ?></th>
                                     <?php endforeach; ?>
+                                    <?php if ($pakaiTitik) : ?>
+                                        <th>Titik Koordinat</th>
+                                    <?php endif; ?>
                                 </tr>
                             </thead>
                             <tbody>
@@ -838,7 +841,7 @@
                                                 class="btn btn-sm btn-info" title="View">
                                                 <i class="ti ti-eye"></i> <span>View</span>
                                             </button>
-                                            <a href="<?= site_url('RekapDataMidi/FormEditRKD/' . $row['id']) ?>"
+                                            <a href="<?= site_url($route . '/FormEditRKD/' . $row['id']) ?>"
                                                 class="btn btn-sm btn-primary" title="Edit">
                                                 <i class="ti ti-edit"></i> <span>Edit</span>
                                             </a>
@@ -882,6 +885,15 @@
                                                 <td class="<?= $isian[$k][1] === 'modem' ? 'min-w-[160px]' : '' ?>"><?= esc($v === '' ? '-' : $v) ?></td>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
+                                        <?php if ($pakaiTitik) : ?>
+                                            <td>
+                                                <?php if ($row['latitude'] !== null) : ?>
+                                                    <a href="https://www.google.com/maps?q=<?= (float) $row['latitude'] ?>,<?= (float) $row['longitude'] ?>" target="_blank" rel="noopener" class="text-primary-600 hover:underline"><?= esc($row['latitude'] . ', ' . $row['longitude']) ?></a>
+                                                <?php else : ?>
+                                                    -
+                                                <?php endif; ?>
+                                            </td>
+                                        <?php endif; ?>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -916,6 +928,13 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="vLainIsi"></div>
                 </div>
 
+                <?php if ($pakaiTitik) : ?>
+                    <div class="md:col-span-2 border-t border-gray-200 dark:border-white/10 pt-3">
+                        <div class="text-gray-500">Titik Koordinat</div>
+                        <a id="v_titik" target="_blank" rel="noopener" class="font-medium"></a>
+                    </div>
+                <?php endif; ?>
+
                 <div class="md:col-span-2 border-t border-gray-200 dark:border-white/10 pt-3">
                     <div class="text-gray-500">Dibuat</div>
                     <div class="font-medium" id="v_created"></div>
@@ -937,7 +956,7 @@
             <div class="px-5 py-4">
                 <p class="text-sm text-gray-500 mb-4">Pilih jenis koneksi toko, lalu form-nya terbuka otomatis.</p>
                 <?php foreach ($daftarBagian as $kodeBagian => $b) : ?>
-                    <a href="<?= site_url('RekapDataMidi/FormTambahRKD/' . $kodeBagian) ?>" class="rkd-pilih">
+                    <a href="<?= site_url($route . '/FormTambahRKD/' . $kodeBagian) ?>" class="rkd-pilih">
                         <span class="rkd-pilih-ic rkd-k-<?= esc($kodeBagian, 'attr') ?>"><i class="ti <?= esc($b['ikon'], 'attr') ?>"></i></span>
                         <span>
                             <b><?= esc($b['nama']) ?></b>
@@ -954,7 +973,7 @@
     <div id="modalImport" class="fixed inset-0 z-[2000] hidden items-center justify-center bg-black/40 px-4">
         <div class="bg-white dark:bg-[#263240] w-full max-w-md rounded-xl shadow-xl">
             <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-white/10">
-                <h5 class="font-semibold text-[#2b3540] dark:text-white">Import Rekap Data Toko</h5>
+                <h5 class="font-semibold text-[#2b3540] dark:text-white">Import <?= esc($judul) ?></h5>
                 <button type="button" class="text-gray-400 hover:text-gray-600 text-xl leading-none" onclick="hideImport()">&times;</button>
             </div>
             <div class="px-5 py-4 space-y-4">
@@ -963,7 +982,7 @@
                     <label class="f-label">Import ke Koneksi</label>
                     <select class="f-input" id="bagianImport">
                         <?php foreach (\App\Models\RekapDataTokoModel::BAGIAN as $kodeBagian => $b) : ?>
-                            <option value="<?= esc($kodeBagian, 'attr') ?>" data-url="<?= esc(site_url('RekapDataMidi'), 'attr') ?>"><?= esc($b['nama']) ?></option>
+                            <option value="<?= esc($kodeBagian, 'attr') ?>" data-url="<?= esc(site_url($route), 'attr') ?>"><?= esc($b['nama']) ?></option>
                         <?php endforeach; ?>
                     </select>
                     <p class="text-xs text-gray-500 mt-1">Semua baris di file masuk sebagai koneksi <b class="nama-bagian-import"><?= esc(reset($daftarBagian)['nama']) ?></b>.</p>
@@ -1011,7 +1030,7 @@
         }
         ?>
         const BAGIAN = 'semua'; // export Excel: tabel gabungan
-        const JUDUL_EXPORT = 'Rekap Data Toko';
+        const JUDUL_EXPORT = <?= json_encode($judul, $jsFlag) ?>;
         const FIELDS = <?= json_encode(array_keys(\App\Models\RekapDataTokoModel::UMUM), $jsFlag) ?>;
         const DOK_SEMUA = <?= json_encode($dokKolom, $jsFlag) ?>;
         // label & jenis isian: nama kolom => [judul, jenis]
@@ -1072,6 +1091,14 @@
             set('v_tanggal', d.tanggal ? tglIndo(d.tanggal.substring(0, 10)) : '-');
             set('v_created', d.created_at ? tglIndo(d.created_at.substring(0, 10)) + ' ' + d.created_at.substring(11, 16) : '-');
 
+            const titik = document.getElementById('v_titik');
+            if (titik) {
+                titik.textContent = d.latitude ? d.latitude + ', ' + d.longitude : '-';
+                if (d.latitude) titik.href = 'https://www.google.com/maps?q=' + d.latitude + ',' + d.longitude;
+                else titik.removeAttribute('href');
+                titik.classList.toggle('text-primary-600', !!d.latitude);
+            }
+
             // grup isian sesuai koneksi baris ini
             const b = GRUP_BAGIAN[d.kategori] || { nama: d.kategori || '-', grup: {} };
             document.getElementById('vJudul').textContent = 'View ' + b.nama;
@@ -1103,7 +1130,7 @@
 
     <script>
         // ---- import excel (sama seperti Import Jadwal Shift) ----
-        const IMPORT_URL = "<?= site_url('RekapDataMidi/import') ?>";
+        const IMPORT_URL = "<?= site_url($route . '/import') ?>";
 
         function getCsrf() {
             const el = [...document.getElementsByTagName('meta')].find(m => m.name && m.content && m.name.toLowerCase().includes('csrf'));
@@ -1280,7 +1307,7 @@
                 cancelButtonText: 'Batal'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    window.location.href = "<?= site_url('RekapDataMidi/delete/') ?>" + id;
+                    window.location.href = "<?= site_url($route . '/delete/') ?>" + id;
                 }
             });
         }
@@ -1383,7 +1410,7 @@
             // Kolom: 0 No, 1 Aksi, 2 Tanggal, 3 Nama Pengisi, 4 Perusahaan, 5 Toko, 6 Branch, 7 Kode, 8 Nama Toko, 9 Koneksi, 10 dst. isian
             const DOC_COLS = <?= json_encode(array_values(array_map(static fn ($i) => $i + 10, array_keys(array_intersect($kolom, $dokKolom))))) ?>;
             const LINK_COLS = DOC_COLS.concat(<?= array_search('sharelock_tikor_alamat', $kolom, true) + 10 ?>);
-            const EXPORT_COLS = <?= json_encode(array_merge([0], range(2, count($kolom) + 9))) ?>;
+            const EXPORT_COLS = <?= json_encode(array_merge([0], range(2, count($kolom) + 9 + (int) $pakaiTitik))) ?>;
             const IMG_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
             const cellText = data => {
@@ -1487,7 +1514,7 @@
 
                 const form = document.createElement('form');
                 form.method = 'POST';
-                form.action = "<?= site_url('RekapDataMidi/exportExcel') ?>";
+                form.action = "<?= site_url($route . '/exportExcel') ?>";
                 const add = (n, v) => {
                     const i = document.createElement('input');
                     i.type = 'hidden';
@@ -1605,7 +1632,7 @@
                     info: "Menampilkan _START_ - _END_ dari _TOTAL_ data",
                     infoEmpty: "Menampilkan 0 - 0 dari 0 data",
                     infoFiltered: "(disaring dari _MAX_ data)",
-                    emptyTable: "Data Rekap Data Toko belum tersedia",
+                    emptyTable: JUDUL_EXPORT + " belum tersedia",
                     zeroRecords: "Tidak ada data yang cocok dengan pencarian",
                     paginate: {
                         previous: "Sebelumnya",

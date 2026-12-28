@@ -6,7 +6,7 @@
     <link rel="icon" type="image/png" href="<?= base_url('favicon-N.png') ?>?v=4">
     <link rel="shortcut icon" type="image/png" href="<?= base_url('favicon-N.png') ?>?v=4">
     <link rel="apple-touch-icon" href="<?= base_url('favicon-N.png') ?>?v=4">
-    <title>Form Rekap Data Toko</title>
+    <title><?= esc($title) ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -306,7 +306,7 @@
                         <span class="flex-1">Data Teknis NOC</span>
                         <i data-feather="chevron-right" class="arrow w-4 h-4 transition-transform"></i>
                     </a>
-                    <ul class="submenu open bg-black/20">
+                    <ul class="submenu <?= $route === 'RekapDataMidi' ? 'open' : '' ?> bg-black/20">
                         <li><a href="<?= site_url('DataRakDC') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Data Rak DC</a></li>
                         <li><a href="<?= site_url('Interkoneksi') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Data Center &amp; Interkoneksi</a></li>
                         <li><a href="<?= site_url('Vlan') ?>" class="block pl-[52px] pr-6 py-2 text-[13px] hover:text-white">Data VLAN</a></li>
@@ -423,7 +423,7 @@
             </ul>
         </header>
 
-        <?= view('RekapDataMidi/_form', ['bagian' => $bagian, 'row' => $row]) ?>
+        <?= view('RekapDataMidi/_form', ['bagian' => $bagian, 'row' => $row, 'route' => $route, 'judulHal' => $judul, 'daftarToko' => $daftarToko, 'uploadPath' => $uploadPath, 'pakaiTitik' => $pakaiTitik]) ?>
     </div>
 
     <script>

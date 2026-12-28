@@ -55,6 +55,26 @@ if (session()->get('logged_in')) :
     </script>
     <script src="<?= base_url('assets/theme/notifikasi.js') ?>?v=<?= $ver('assets/theme/notifikasi.js') ?>"></script>
 <?php endif; ?>
+    <?php /* Menu Activation (SPK, Surat Tugas, BAST, PKS & Contract), Data Penggunaan, Master Data,
+             Data Toko > Alfamart, dan Data Teknis NOC > Rekap Data Toko
+             dinonaktifkan dari sidebar 2026-12-28.
+             Halaman & datanya tetap ada; hapus baris menunya di <style> ini untuk menampilkannya lagi. */ ?>
+    <style id="menu-nonaktif">
+        /* Data Toko > Alfamart */
+        #sidebar li:has(> a[href$="/Alfamart" i]),
+        /* Data Teknis NOC > Rekap Data Toko (sekarang di Data Toko > Alfamidi & Lawson) */
+        #sidebar li:has(> a[href$="/RekapDataMidi" i]),
+        /* Data Penggunaan */
+        #sidebar li.hasmenu:has(a[href$="/DataSI" i]),
+        /* Master Data */
+        #sidebar li.hasmenu:has(a[href$="/Jns_perangkat" i]),
+        /* Activation */
+        #sidebar li:has(+ li > a[href$="/Spk" i]),
+        #sidebar li:has(> a[href$="/Spk" i]),
+        #sidebar li:has(> a[href$="/SuratTugas" i]),
+        #sidebar li.hasmenu:has(a[href$="/BastCorporate" i]),
+        #sidebar li:has(> a[href$="/PksContract" i]) { display: none !important; }
+    </style>
 <?php if ($terlarang) : ?>
     <style id="hak-akses-css">
 <?php foreach ($terlarang as $k) : $k = addcslashes($k, '"\\'); ?>

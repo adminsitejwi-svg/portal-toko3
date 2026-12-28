@@ -61,8 +61,7 @@
     </script>
     <style>
         #midi_map,
-        #mapLawson,
-        #mapAlfamart {
+        #mapLawson {
             width: 100% !important;
             height: 600px !important;
             min-height: 600px;
@@ -808,12 +807,6 @@
                         Lawson
                     </a>
 
-                    <a href="javascript:void(0)"
-                        class="store-link"
-                        onclick="showStore('alfamart', this)">
-                        Alfamart
-                    </a>
-
                 </div>
 
             </div>
@@ -839,33 +832,31 @@
                         <!-- STATISTIK -->
                         <div style="display:grid;grid-template-columns:repeat(3,1fr);background:#f9fafb;border-bottom:1px solid #e5e7eb">
                             <div style="text-align:center;padding:12px 8px;border-right:1px solid #e5e7eb">
-                                <div style="font-size:22px;font-weight:700;color:#185a82" id="midi_s_total">—</div>
+                                <div style="font-size:22px;font-weight:700;color:#185a82" id="midi_total">—</div>
                                 <div style="font-size:11px;color:#6b7280;margin-top:2px">Total Toko</div>
                             </div>
                             <div style="text-align:center;padding:12px 8px;border-right:1px solid #e5e7eb">
-                                <div style="font-size:22px;font-weight:700;color:#22c55e" id="midi_s_aktif">—</div>
-                                <div style="font-size:11px;color:#6b7280;margin-top:2px">Aktif</div>
+                                <div style="font-size:22px;font-weight:700;color:#22c55e" id="midi_ada">—</div>
+                                <div style="font-size:11px;color:#6b7280;margin-top:2px">Ada Titik Koordinat</div>
                             </div>
                             <div style="text-align:center;padding:12px 8px">
-                                <div style="font-size:22px;font-weight:700;color:#ef4444" id="midi_s_nonaktif">—</div>
-                                <div style="font-size:11px;color:#6b7280;margin-top:2px">Non Aktif</div>
+                                <div style="font-size:22px;font-weight:700;color:#ef4444" id="midi_tanpa">—</div>
+                                <div style="font-size:11px;color:#6b7280;margin-top:2px">Tanpa Titik Koordinat</div>
                             </div>
                         </div>
 
                         <!-- FILTER -->
                         <div style="display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid #e5e7eb;flex-wrap:wrap">
-                            <input type="text" id="midi_f_search" placeholder="Cari nama / kode / alamat..."
+                            <input type="text" id="midi_search" placeholder="Cari nama / kode / alamat..."
                                 style="flex:1;min-width:160px;padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                            <select id="midi_f_status" style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px;background:#fff">
-                                <option value="">Semua Status</option>
-                                <option value="Aktif">Aktif</option>
-                                <option value="Non Aktif">Non Aktif</option>
+                            <select id="midi_koneksi" style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
+                                <option value="">Semua Koneksi</option>
+                                <?php foreach (\App\Models\RekapDataTokoModel::BAGIAN as $k => $b) : ?>
+                                    <option value="<?= esc($k, 'attr') ?>"><?= esc($b['nama']) ?></option>
+                                <?php endforeach; ?>
                             </select>
-                            <select id="midi_f_dc" style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px;background:#fff">
-                                <option value="">Semua DC</option>
-                            </select>
-                            <select id="midi_f_vendor" style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px;background:#fff">
-                                <option value="">Semua Vendor</option>
+                            <select id="midi_branch" style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
+                                <option value="">Semua Branch</option>
                             </select>
                         </div>
 
@@ -882,9 +873,10 @@
 
                         <!-- LEGEND -->
                         <div style="display:flex;align-items:center;gap:14px;padding:9px 14px;background:#f9fafb;border-top:1px solid #e5e7eb;flex-wrap:wrap;font-size:12px;color:#6b7280">
-                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span>Aktif</span>
-                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block"></span>Non Aktif</span>
-                            <span id="midi_count_lbl" style="margin-left:auto;font-size:11px"></span>
+                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#2563eb;display:inline-block"></span>FO</span>
+                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block"></span>Modem</span>
+                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#8b5cf6;display:inline-block"></span>VSAT</span>
+                            <span id="midi_count" style="margin-left:auto;font-size:11px"></span>
                         </div>
 
                     </div>
@@ -916,13 +908,13 @@
                             </div>
 
                             <div style="text-align:center;padding:12px">
-                                <div id="lawson_aktif" style="font-size:22px;font-weight:700;color:#22c55e">0</div>
-                                <div style="font-size:11px;color:#6b7280">Aktif</div>
+                                <div id="lawson_ada" style="font-size:22px;font-weight:700;color:#22c55e">0</div>
+                                <div style="font-size:11px;color:#6b7280">Ada Titik Koordinat</div>
                             </div>
 
                             <div style="text-align:center;padding:12px">
-                                <div id="lawson_nonaktif" style="font-size:22px;font-weight:700;color:#ef4444">0</div>
-                                <div style="font-size:11px;color:#6b7280">Non Aktif</div>
+                                <div id="lawson_tanpa" style="font-size:22px;font-weight:700;color:#ef4444">0</div>
+                                <div style="font-size:11px;color:#6b7280">Tanpa Titik Koordinat</div>
                             </div>
                         </div>
 
@@ -931,21 +923,17 @@
                             <input type="text" id="lawson_search" placeholder="Cari nama / kode / alamat..."
                                 style="flex:1;min-width:160px;padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
 
-                            <select id="lawson_status"
+                            <select id="lawson_koneksi"
                                 style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                                <option value="">Semua Status</option>
-                                <option value="Aktif">Aktif</option>
-                                <option value="Non Aktif">Non Aktif</option>
+                                <option value="">Semua Koneksi</option>
+                                <?php foreach (\App\Models\RekapDataTokoModel::BAGIAN as $k => $b) : ?>
+                                    <option value="<?= esc($k, 'attr') ?>"><?= esc($b['nama']) ?></option>
+                                <?php endforeach; ?>
                             </select>
 
-                            <select id="lawson_dc"
+                            <select id="lawson_branch"
                                 style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                                <option value="">Semua DC</option>
-                            </select>
-
-                            <select id="lawson_vendor"
-                                style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                                <option value="">Semua Vendor</option>
+                                <option value="">Semua Branch</option>
                             </select>
                         </div>
 
@@ -953,611 +941,120 @@
                             style="height:calc(100vh - 260px);width:100%;">
                         </div>
                         <div style="display:flex;align-items:center;gap:14px;padding:9px 14px;background:#f9fafb;border-top:1px solid #e5e7eb;flex-wrap:wrap;font-size:12px;color:#6b7280">
-                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span>Aktif</span>
-                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block"></span>Non Aktif</span>
+                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#2563eb;display:inline-block"></span>FO</span>
+                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block"></span>Modem</span>
+                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#8b5cf6;display:inline-block"></span>VSAT</span>
                             <span id="lawson_count" style="margin-left:auto;font-size:11px"></span>
                         </div>
 
                     </div>
                 </div>
             </div>
-            <div id="alfamartSection" style="display:none;">
-                <div class="card">
-                    <div class="card-body p-0" style="border-radius:inherit">
-
-                        <div style="background:#dc2626;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                            <div style="display:flex;align-items:center;gap:10px">
-                                <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-                                    <rect width="28" height="28" rx="7" fill="#991b1b" />
-                                    <path d="M14 6C10.13 6 7 9.13 7 13c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1114 10.5a2.5 2.5 0 010 5z" fill="#fff" />
-                                </svg>
-                                <div>
-                                    <div style="color:#fff;font-size:14px;font-weight:600">Peta Lokasi Alfamart</div>
-                                    <div style="color:#fecaca;font-size:11px;margin-top:1px">Titik koordinat toko Alfamart — klik marker untuk detail</div>
-                                </div>
-                            </div>
-                            <span id="alfamart_update_lbl" style="font-size:11px;color:#fecaca"></span>
-                        </div>
-
-                        <!-- Statistik -->
-                        <div style="display:grid;grid-template-columns:repeat(3,1fr);background:#f9fafb;border-bottom:1px solid #e5e7eb">
-                            <div style="text-align:center;padding:12px">
-                                <div id="alfamart_total" style="font-size:22px;font-weight:700;color:#dc2626">0</div>
-                                <div style="font-size:11px;color:#6b7280">Total Toko</div>
-                            </div>
-
-                            <div style="text-align:center;padding:12px">
-                                <div id="alfamart_aktif" style="font-size:22px;font-weight:700;color:#22c55e">0</div>
-                                <div style="font-size:11px;color:#6b7280">Aktif</div>
-                            </div>
-
-                            <div style="text-align:center;padding:12px">
-                                <div id="alfamart_nonaktif" style="font-size:22px;font-weight:700;color:#ef4444">0</div>
-                                <div style="font-size:11px;color:#6b7280">Non Aktif</div>
-                            </div>
-                        </div>
-
-                        <!-- FILTER -->
-                        <div style="display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid #e5e7eb;flex-wrap:wrap">
-                            <input type="text" id="alfamart_search" placeholder="Cari nama / kode / alamat..."
-                                style="flex:1;min-width:160px;padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-
-                            <select id="alfamart_status"
-                                style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                                <option value="">Semua Status</option>
-                                <option value="Aktif">Aktif</option>
-                                <option value="Non Aktif">Non Aktif</option>
-                            </select>
-
-                            <select id="alfamart_dc"
-                                style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                                <option value="">Semua DC</option>
-                            </select>
-
-                            <select id="alfamart_vendor"
-                                style="padding:5px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;height:30px">
-                                <option value="">Semua Vendor</option>
-                            </select>
-                        </div>
-
-                        <div id="mapAlfamart"
-                            style="height:calc(100vh - 260px);width:100%;">
-                        </div>
-                        <div style="display:flex;align-items:center;gap:14px;padding:9px 14px;background:#f9fafb;border-top:1px solid #e5e7eb;flex-wrap:wrap;font-size:12px;color:#6b7280">
-                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block"></span>Aktif</span>
-                            <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block"></span>Non Aktif</span>
-                            <span id="alfamart_count" style="margin-left:auto;font-size:11px"></span>
-                        </div>
-
-                    </div>
-                </div>
-            </div>
-
         </div>
 
 
     </div>
-    <!-- Deklarasi variabel global DULU, sebelum IIFE apapun -->
+    <!-- Peta Alfamidi & Lawson: data dari Data Toko (Alfamidi/getMapData, Lawson/getMapData) -->
     <script>
-        let lawsonMap = null;
-        let alfamartMap = null;
-        let midiMap = null;
+        const PETA = {};
 
-        // Konversi status dari database: 0 = Aktif, 1 = Non Aktif.
-        // Tetap mengembalikan teks "Aktif" / "Non Aktif" untuk ditampilkan.
-        function statusLabel(d) {
-            return String(d.status) === '0' ? 'Aktif' : 'Non Aktif';
-        }
-    </script>
+        function buatPeta(o) {
+            const el = nama => document.getElementById(o.id + '_' + nama);
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+            const WARNA = { fo: '#2563eb', modem: '#f59e0b', vsat: '#8b5cf6' };
+            const peta = PETA[o.toko] = L.map(o.wadah).setView([-6.2, 106.82], 5);
+            const grup = L.featureGroup().addTo(peta);
+            let semua = [];
 
-    <!-- Script Lawson -->
-    <script>
-        (function() {
-            lawsonMap = L.map('mapLawson').setView([-6.2, 106.82], 11);
-
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap'
-            }).addTo(lawsonMap);
-
-            // icon pin berwarna (sama seperti Alfamidi)
-            function mkIcon(c) {
-                const s = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
-            <path d="M15 0C7.27 0 1 6.27 1 14c0 10.5 14 26 14 26S29 24.5 29 14C29 6.27 22.73 0 15 0z" fill="${c}" stroke="#fff" stroke-width="1.5"/>
-            <circle cx="15" cy="14" r="5.5" fill="#fff"/></svg>`;
-                return L.icon({
-                    iconUrl: 'data:image/svg+xml;base64,' + btoa(s),
-                    iconSize: [30, 40],
-                    iconAnchor: [15, 40],
-                    popupAnchor: [0, -42]
-                });
-            }
-            const IC = {
-                a: mkIcon('#22c55e'),
-                n: mkIcon('#ef4444')
-            };
-
-            const layer = L.layerGroup().addTo(lawsonMap);
-            let allData = [];
-
-            function render(data) {
-                layer.clearLayers();
-                data.forEach(d => {
-                    if (!d.titik_koor_toko) return;
-                    const c = d.titik_koor_toko.split(',');
-                    const lat = parseFloat(c[0]);
-                    const lng = parseFloat(c[1]);
-                    if (isNaN(lat) || isNaN(lng)) return;
-                    L.marker([lat, lng], {
-                            icon: statusLabel(d) === 'Aktif' ? IC.a : IC.n
-                        })
-                        .bindPopup(lawsonPopup(d), {
-                            maxWidth: 260,
-                            minWidth: 220
-                        })
-                        .addTo(layer);
-                });
-                document.getElementById('lawson_count').innerHTML = 'Menampilkan ' + data.length + ' dari ' + allData.length + ' toko';
-                if (data.length > 0) {
-                    try {
-                        lawsonMap.fitBounds(layer.getBounds().pad(0.12));
-                    } catch (e) {}
-                }
-            }
-
-            // Konversi media koneksi: 1 = Cellular, 0 = Non Cellular (nilai lain diteruskan apa adanya)
-            // Didefinisikan global (window) karena dipakai di 3 blok script terpisah: Lawson, Alfamart, Midi
-            window.mediaLabel = function(v) {
-                if (String(v) === '1') return 'Cellular';
-                if (String(v) === '0') return 'Non Cellular';
-                return v;
-            };
-
-            function fmtRpL(v) {
-                if (v === null || v === undefined || v === '') return '';
-                const n = parseFloat(v);
-                if (isNaN(n)) return v;
-                return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            }
-
-            function lawsonRow(k, v) {
-                if (!v && v !== 0) return '';
-                return `<div style="display:flex;gap:8px;margin:3px 0;font-size:12px;align-items:flex-start">
-        <span style="color:#6b7280;min-width:96px;flex-shrink:0;font-size:11px;text-transform:uppercase;letter-spacing:.3px">${k}</span>
-        <span style="color:#1f2937;flex:1;word-break:break-word">${v}</span></div>`;
-            }
-
-            function secL(title) {
-                return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#166534;border-left:3px solid #166534;padding-left:8px;margin:12px 0 6px">${title}</div>`;
-            }
-
-            function vendorRowsL(d) {
-                if (String(d.media_koneksi) === '1') {
-                    return lawsonRow('Kode Quota', d.kode_quota_simcard) +
-                        lawsonRow('MSISDN', d.nomor_msisdn) +
-                        lawsonRow('ISSID/IMEI', d.nomor_imei) +
-                        lawsonRow('Vendor', d.nama_vendor_simcard || d.nama_vendor) +
-                        lawsonRow('Paket Data', d.nama_paket_data) +
-                        lawsonRow('Harga Paket', fmtRpL(d.harga_quota)) +
-                        lawsonRow('Quota Internet', d.quota_internet);
-                }
-                return lawsonRow('Kode Layanan', d.kode_layanan_vendor) +
-                    lawsonRow('ID Plgn / No.INET', d.id_pelanggan || d.nomor_inet) +
-                    lawsonRow('Vendor', d.nama_vendor_inet || d.nama_vendor) +
-                    lawsonRow('Nama Layanan', d.nama_layanan) +
-                    lawsonRow('Harga Layanan', fmtRpL(d.harga_layanan)) +
-                    lawsonRow('Bandwidth', d.kecepatan_bandwidth);
-            }
-
-            function lawsonPopup(d) {
-                const label = statusLabel(d);
-                const statusColor = label === 'Aktif' ?
-                    'background:#dcfce7;color:#166534' :
-                    'background:#fee2e2;color:#991b1b';
-                const coord = d.titik_koor_toko || '';
-                const mapUrl = d.map_toko ? d.map_toko : (coord ? 'https://www.google.com/maps?q=' + coord : '');
-                return `
-    <div>
-        <div style="background:#166534;padding:10px 14px">
-            <div style="color:#fff;font-size:13px;font-weight:600">${d.nama_lawson || '—'}</div>
-            <div style="color:#bbf7d0;font-size:11px">${d.kode_toko || ''}</div>
-        </div>
-        <div style="padding:6px 14px 10px;background:#fff;max-height:320px;overflow-y:auto">
-            ${secL('Data Toko')}
-            ${lawsonRow('Pemilik', d.nama_pemilik)}
-            ${lawsonRow('Alamat', d.alamat_lawson)}
-            ${lawsonRow('DC', d.nama_dc)}
-            ${lawsonRow('PIC', d.pic_toko)}
-            ${lawsonRow('No. HP', d.nomor_hp_pic)}
-            ${lawsonRow('Instalasi', d.tanggal_installasi)}
-            ${lawsonRow('Aktivasi', d.tanggal_aktivasi)}
-
-            ${secL('Data Vendor')}
-            ${lawsonRow('Media', mediaLabel(d.media_koneksi))}
-            ${vendorRowsL(d)}
-
-            ${secL('Data Teknis')}
-            ${lawsonRow('Jenis', d.jenis_perangkat)}
-            ${lawsonRow('Merk', d.merk_perangkat)}
-            ${lawsonRow('Type', d.type_perangkat_nama)}
-            ${lawsonRow('Kategori IP', d.kategori_ip_address)}
-            ${lawsonRow('Jenis IP', d.jenis_ip_address)}
-            ${lawsonRow('IP Address', d.ip_address_toko)}
-            ${lawsonRow('Type Koneksi', d.type_koneksi)}
-            ${lawsonRow('VPN', d.kode_tujuan_koneksi)}
-            ${lawsonRow('Tujuan Koneksi', d.tujuan_koneksi)}
-            ${lawsonRow('IP Tujuan', d.ip_address_tujuan)}
-            ${lawsonRow('Serial No.', d.serial_number_perangkat)}
-
-            ${d.keterangan ? secL('Keterangan') + `<div style="font-size:12px;color:#1f2937;line-height:1.5">${d.keterangan}</div>` : ''}
-        </div>
-        <div style="padding:8px 14px;border-top:1px solid #f3f4f6;background:#fff;display:flex;justify-content:space-between;align-items:center">
-            <span style="${statusColor};padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600">${label}</span>
-            ${mapUrl ? `<a href="${mapUrl}" target="_blank" style="font-size:11px;color:#166534;text-decoration:none">↗ Buka Maps</a>` : ''}
-        </div>
-    </div>`;
-            }
-
-            fetch('<?= site_url('Lawson/getMapData') ?>')
-                .then(r => r.json())
-                .then(res => {
-                    allData = Array.isArray(res) ? res : [];
-                    document.getElementById('lawson_total').innerHTML = allData.length;
-                    document.getElementById('lawson_aktif').innerHTML = allData.filter(x => statusLabel(x) === 'Aktif').length;
-                    document.getElementById('lawson_nonaktif').innerHTML = allData.filter(x => statusLabel(x) === 'Non Aktif').length;
-                    document.getElementById('lawson_update_lbl').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
-                    render(allData);
-                })
-                .catch(() => {
-                    document.getElementById('lawson_count').innerHTML = '<span style="color:red">Gagal memuat data</span>';
-                });
-        })();
-    </script>
-
-    <!-- Script Alfamart -->
-    <script>
-        (function() {
-            alfamartMap = L.map('mapAlfamart').setView([-6.2, 106.82], 11);
-
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '© OpenStreetMap'
-            }).addTo(alfamartMap);
-
-            const layer = L.layerGroup().addTo(alfamartMap);
-            let allData = [];
-
-            function mkIcon(c) {
-                const s = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
-        <path d="M15 0C7.27 0 1 6.27 1 14c0 10.5 14 26 14 26S29 24.5 29 14C29 6.27 22.73 0 15 0z" fill="${c}" stroke="#fff" stroke-width="1.5"/>
-        <circle cx="15" cy="14" r="5.5" fill="#fff"/></svg>`;
-                return L.icon({
-                    iconUrl: 'data:image/svg+xml;base64,' + btoa(s),
-                    iconSize: [30, 40],
-                    iconAnchor: [15, 40],
-                    popupAnchor: [0, -42]
-                });
-            }
-            const IC = {
-                a: mkIcon('#22c55e'),
-                n: mkIcon('#ef4444')
-            };
-
-            function render(data) {
-                layer.clearLayers();
-                data.forEach(d => {
-                    if (!d.titik_koor_toko) return;
-                    const c = d.titik_koor_toko.split(',');
-                    const lat = parseFloat(c[0]);
-                    const lng = parseFloat(c[1]);
-                    if (isNaN(lat) || isNaN(lng)) return;
-                    L.marker([lat, lng], {
-                            icon: statusLabel(d) === 'Aktif' ? IC.a : IC.n
-                        })
-                        .bindPopup(alfamartPopup(d), {
-                            maxWidth: 260,
-                            minWidth: 220
-                        })
-                        .addTo(layer);
-                });
-                document.getElementById('alfamart_count').innerHTML = 'Menampilkan ' + data.length + ' dari ' + allData.length + ' toko';
-                if (data.length > 0) {
-                    try {
-                        alfamartMap.fitBounds(layer.getBounds().pad(0.12));
-                    } catch (e) {}
-                }
-            }
-
-            function fmtRpA(v) {
-                if (v === null || v === undefined || v === '') return '';
-                const n = parseFloat(v);
-                if (isNaN(n)) return v;
-                return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            }
-
-            function alfamartRow(k, v) {
-                if (!v && v !== 0) return '';
-                return `<div style="display:flex;gap:8px;margin:3px 0;font-size:12px;align-items:flex-start">
-        <span style="color:#6b7280;min-width:96px;flex-shrink:0;font-size:11px;text-transform:uppercase;letter-spacing:.3px">${k}</span>
-        <span style="color:#1f2937;flex:1;word-break:break-word">${v}</span></div>`;
-            }
-
-            function secA(title) {
-                return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#dc2626;border-left:3px solid #dc2626;padding-left:8px;margin:12px 0 6px">${title}</div>`;
-            }
-
-            function vendorRowsA(d) {
-                if (String(d.media_koneksi) === '1') {
-                    return alfamartRow('Kode Quota', d.kode_quota_simcard) +
-                        alfamartRow('MSISDN', d.nomor_msisdn) +
-                        alfamartRow('ISSID/IMEI', d.nomor_imei) +
-                        alfamartRow('Vendor', d.nama_vendor_simcard || d.nama_vendor) +
-                        alfamartRow('Paket Data', d.nama_paket_data) +
-                        alfamartRow('Harga Paket', fmtRpA(d.harga_quota)) +
-                        alfamartRow('Quota Internet', d.quota_internet);
-                }
-                return alfamartRow('Kode Layanan', d.kode_layanan_vendor) +
-                    alfamartRow('ID Plgn / No.INET', d.id_pelanggan || d.nomor_inet) +
-                    alfamartRow('Vendor', d.nama_vendor_inet || d.nama_vendor) +
-                    alfamartRow('Nama Layanan', d.nama_layanan) +
-                    alfamartRow('Harga Layanan', fmtRpA(d.harga_layanan)) +
-                    alfamartRow('Bandwidth', d.kecepatan_bandwidth);
-            }
-
-            function alfamartPopup(d) {
-                const label = statusLabel(d);
-                const statusColor = label === 'Aktif' ?
-                    'background:#dcfce7;color:#166534' :
-                    'background:#fee2e2;color:#991b1b';
-                const coord = d.titik_koor_toko || '';
-                const mapUrl = d.map_toko ? d.map_toko : (coord ? 'https://www.google.com/maps?q=' + coord : '');
-                return `
-    <div>
-        <div style="background:#dc2626;padding:10px 14px">
-            <div style="color:#fff;font-size:13px;font-weight:600">${d.nama_alfamart || '—'}</div>
-            <div style="color:#fecaca;font-size:11px">${d.kode_toko || ''}</div>
-        </div>
-        <div style="padding:6px 14px 10px;background:#fff;max-height:320px;overflow-y:auto">
-            ${secA('Data Toko')}
-            ${alfamartRow('Pemilik', d.nama_pemilik)}
-            ${alfamartRow('Alamat', d.alamat_alfamart)}
-            ${alfamartRow('DC', d.nama_dc)}
-            ${alfamartRow('PIC', d.pic_toko)}
-            ${alfamartRow('No. HP', d.nomor_hp_pic)}
-            ${alfamartRow('Instalasi', d.tanggal_installasi)}
-            ${alfamartRow('Aktivasi', d.tanggal_aktivasi)}
-
-            ${secA('Data Vendor')}
-            ${alfamartRow('Media', mediaLabel(d.media_koneksi))}
-            ${vendorRowsA(d)}
-
-            ${secA('Data Teknis')}
-            ${alfamartRow('Jenis', d.jenis_perangkat)}
-            ${alfamartRow('Merk', d.merk_perangkat)}
-            ${alfamartRow('Type', d.type_perangkat_nama)}
-            ${alfamartRow('Kategori IP', d.kategori_ip_address)}
-            ${alfamartRow('Jenis IP', d.jenis_ip_address)}
-            ${alfamartRow('IP Address', d.ip_address_toko)}
-            ${alfamartRow('Type Koneksi', d.type_koneksi)}
-            ${alfamartRow('VPN', d.kode_tujuan_koneksi)}
-            ${alfamartRow('Tujuan Koneksi', d.tujuan_koneksi)}
-            ${alfamartRow('IP Tujuan', d.ip_address_tujuan)}
-            ${alfamartRow('Serial No.', d.serial_number_perangkat)}
-
-            ${d.keterangan ? secA('Keterangan') + `<div style="font-size:12px;color:#1f2937;line-height:1.5">${d.keterangan}</div>` : ''}
-        </div>
-        <div style="padding:8px 14px;border-top:1px solid #f3f4f6;background:#fff;display:flex;justify-content:space-between;align-items:center">
-            <span style="${statusColor};padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600">${label}</span>
-            ${mapUrl ? `<a href="${mapUrl}" target="_blank" style="font-size:11px;color:#dc2626;text-decoration:none">↗ Buka Maps</a>` : ''}
-        </div>
-    </div>`;
-            }
-            fetch('<?= site_url('Alfamart/getMapData') ?>')
-                .then(r => r.json())
-                .then(res => {
-                    allData = Array.isArray(res) ? res : [];
-                    document.getElementById('alfamart_total').innerHTML = allData.length;
-                    document.getElementById('alfamart_aktif').innerHTML = allData.filter(x => statusLabel(x) === 'Aktif').length;
-                    document.getElementById('alfamart_nonaktif').innerHTML = allData.filter(x => statusLabel(x) === 'Non Aktif').length;
-                    document.getElementById('alfamart_update_lbl').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
-                    render(allData);
-                })
-                .catch(() => {
-                    document.getElementById('alfamart_count').innerHTML = '<span style="color:red">Gagal memuat data</span>';
-                });
-        })();
-    </script>
-
-    <!-- Script Alfamidi -->
-    <script>
-        (function() {
-            midiMap = L.map('midi_map', {
-                zoomControl: true
-            }).setView([-6.2, 106.82], 11);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 19,
                 attribution: '© OpenStreetMap'
-            }).addTo(midiMap);
+            }).addTo(peta);
 
-            function mkIcon(c) {
-                const s = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
-            <path d="M15 0C7.27 0 1 6.27 1 14c0 10.5 14 26 14 26S29 24.5 29 14C29 6.27 22.73 0 15 0z" fill="${c}" stroke="#fff" stroke-width="1.5"/>
+            const ikon = {};
+            Object.entries(WARNA).forEach(([k, w]) => {
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40">
+            <path d="M15 0C7.27 0 1 6.27 1 14c0 10.5 14 26 14 26S29 24.5 29 14C29 6.27 22.73 0 15 0z" fill="${w}" stroke="#fff" stroke-width="1.5"/>
             <circle cx="15" cy="14" r="5.5" fill="#fff"/></svg>`;
-                return L.icon({
-                    iconUrl: 'data:image/svg+xml;base64,' + btoa(s),
+                ikon[k] = L.icon({
+                    iconUrl: 'data:image/svg+xml;base64,' + btoa(svg),
                     iconSize: [30, 40],
                     iconAnchor: [15, 40],
                     popupAnchor: [0, -42]
                 });
-            }
-            const IC = {
-                a: mkIcon('#22c55e'),
-                n: mkIcon('#ef4444')
-            };
-
-            let allData = [],
-                grp = L.layerGroup().addTo(midiMap);
-
-            function fmtRp(v) {
-                if (v === null || v === undefined || v === '') return '';
-                const n = parseFloat(v);
-                if (isNaN(n)) return v;
-                return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            }
-
-            function row(k, v) {
-                if (!v && v !== 0) return '';
-                return `<div style="display:flex;gap:8px;margin:3px 0;font-size:12px;align-items:flex-start">
-        <span style="color:#6b7280;min-width:96px;flex-shrink:0;font-size:11px;text-transform:uppercase;letter-spacing:.3px">${k}</span>
-        <span style="color:#1f2937;flex:1;word-break:break-word">${v}</span></div>`;
-            }
-
-            // judul section — gaya sama seperti .section-title di FormMidi
-            function sec(title) {
-                return `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#185a82;border-left:3px solid #185a82;padding-left:8px;margin:12px 0 6px">${title}</div>`;
-            }
-
-            // baris vendor mengikuti media koneksi: 1 = Cellular, 0 = Non Cellular
-            function vendorRows(d) {
-                if (String(d.media_koneksi) === '1') {
-                    return row('Kode Quota', d.kode_quota_simcard) +
-                        row('MSISDN', d.nomor_msisdn) +
-                        row('ISSID/IMEI', d.nomor_imei) +
-                        row('Vendor', d.nama_vendor_simcard || d.nama_vendor) +
-                        row('Paket Data', d.nama_paket_data) +
-                        row('Harga Paket', fmtRp(d.harga_quota)) +
-                        row('Quota Internet', d.quota_internet);
-                }
-                return row('Kode Layanan', d.kode_layanan_vendor) +
-                    row('ID Plgn / No.INET', d.id_pelanggan || d.nomor_inet) +
-                    row('Vendor', d.nama_vendor_inet || d.nama_vendor) +
-                    row('Nama Layanan', d.nama_layanan) +
-                    row('Harga Layanan', fmtRp(d.harga_layanan)) +
-                    row('Bandwidth', d.kecepatan_bandwidth);
-            }
-
-            function popup(d) {
-                const label = statusLabel(d);
-                const sc = label === 'Aktif' ? 'background:#dcfce7;color:#166534' : 'background:#fee2e2;color:#991b1b';
-                const coord = d.titik_koor_toko || '';
-                const mUrl = d.map_toko || (coord ? 'https://www.google.com/maps?q=' + coord : '');
-                return `<div>
-        <div style="background:#0f3d5c;padding:10px 14px">
-            <div style="color:#fff;font-size:13px;font-weight:600">${d.nama_alfamidi || '—'}</div>
-            <div style="color:#93c5fd;font-size:11px;margin-top:2px">${d.kode_toko || ''}</div>
-        </div>
-        <div style="padding:6px 14px 10px;background:#fff;max-height:320px;overflow-y:auto">
-
-            ${sec('Data Toko')}
-            ${row('Pemilik', d.nama_pemilik)}
-            ${row('Alamat', d.alamat_alfamidi)}
-            ${row('DC', d.nama_dc)}
-            ${row('PIC', d.pic_toko)}
-            ${row('No. HP', d.nomor_hp_pic)}
-            ${row('Instalasi', d.tanggal_installasi)}
-            ${row('Aktivasi', d.tanggal_aktivasi)}
-
-            ${sec('Data Vendor')}
-            ${row('Media', mediaLabel(d.media_koneksi))}
-            ${vendorRows(d)}
-
-            ${sec('Data Teknis')}
-            ${row('Jenis', d.jenis_perangkat)}
-            ${row('Merk', d.merk_perangkat)}
-            ${row('Type', d.type_perangkat_nama)}
-            ${row('Kategori IP', d.kategori_ip_address)}
-            ${row('Jenis IP', d.jenis_ip_address)}
-            ${row('IP Address', d.ip_address_toko)}
-            ${row('Type Koneksi', d.type_koneksi)}
-            ${row('VPN', d.kode_tujuan_koneksi)}
-            ${row('Tujuan Koneksi', d.tujuan_koneksi)}
-            ${row('IP Tujuan', d.ip_address_tujuan)}
-            ${row('Serial No.', d.serial_number_perangkat)}
-
-            ${d.keterangan ? sec('Keterangan') + `<div style="font-size:12px;color:#1f2937;line-height:1.5">${d.keterangan}</div>` : ''}
-        </div>
-        <div style="padding:8px 14px 10px;border-top:1px solid #f3f4f6;background:#fff;display:flex;align-items:center;justify-content:space-between">
-            <span style="${sc};padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600">${label}</span>
-            ${mUrl ? `<a href="${mUrl}" target="_blank" style="font-size:11px;color:#185a82;text-decoration:none">&#8599; Buka Maps</a>` : ''}
-        </div>
-    </div>`;
-            }
-
-            function render(data) {
-                grp.clearLayers();
-                let n = 0;
-                data.forEach(d => {
-                    if (!d.titik_koor_toko) return;
-                    const p = d.titik_koor_toko.split(',');
-                    if (p.length < 2) return;
-                    const lat = parseFloat(p[0].trim()),
-                        lng = parseFloat(p[1].trim());
-                    if (isNaN(lat) || isNaN(lng)) return;
-                    L.marker([lat, lng], {
-                            icon: statusLabel(d) === 'Aktif' ? IC.a : IC.n
-                        })
-                        .bindPopup(popup(d), {
-                            className: 'lf-midi',
-                            maxWidth: 260,
-                            minWidth: 220
-                        })
-                        .addTo(grp);
-                    n++;
-                });
-                document.getElementById('midi_count_lbl').textContent = `Menampilkan ${n} dari ${allData.length} toko`;
-                if (n > 0) {
-                    try {
-                        midiMap.fitBounds(grp.getBounds().pad(0.12));
-                    } catch (e) {}
-                }
-            }
-
-            function doFilter() {
-                const q = document.getElementById('midi_f_search').value.toLowerCase();
-                const st = document.getElementById('midi_f_status').value;
-                const dc = document.getElementById('midi_f_dc').value;
-                const vn = document.getElementById('midi_f_vendor').value;
-                render(allData.filter(d =>
-                    (!q || (d.nama_alfamidi || '').toLowerCase().includes(q) || (d.kode_toko || '').toLowerCase().includes(q) || (d.alamat_alfamidi || '').toLowerCase().includes(q)) &&
-                    (!st || statusLabel(d) === st) &&
-                    (!dc || d.nama_dc === dc) &&
-                    (!vn || d.nama_vendor === vn)
-                ));
-            }
-            ['midi_f_search', 'midi_f_status', 'midi_f_dc', 'midi_f_vendor'].forEach(id => {
-                document.getElementById(id).addEventListener('input', doFilter);
-                document.getElementById(id).addEventListener('change', doFilter);
             });
 
-            function fillSel(id, vals) {
-                const s = document.getElementById(id);
-                [...new Set(vals.filter(Boolean))].sort().forEach(v => {
-                    const o = document.createElement('option');
-                    o.value = v;
-                    o.textContent = v;
-                    s.appendChild(o);
-                });
+            // baris popup; isian kosong tidak ditampilkan
+            const baris = (k, v) => !v ? '' : `<div style="display:flex;gap:8px;margin:3px 0;font-size:12px;align-items:flex-start">
+        <span style="color:#6b7280;min-width:96px;flex-shrink:0;font-size:11px;text-transform:uppercase;letter-spacing:.3px">${k}</span>
+        <span style="color:#1f2937;flex:1;word-break:break-word">${esc(v)}</span></div>`;
+
+            const popup = d => `<div>
+        <div style="background:${o.warna};padding:10px 14px">
+            <div style="color:#fff;font-size:13px;font-weight:600">${esc(d.nama_toko)}</div>
+            <div style="color:rgba(255,255,255,.8);font-size:11px;margin-top:2px">${esc(d.kode_toko)}</div>
+        </div>
+        <div style="padding:6px 14px 10px;background:#fff;max-height:320px;overflow-y:auto">
+            ${baris('Koneksi', d.koneksi)}${baris('Branch', d.branch)}${baris('Perusahaan', d.perusahaan)}${baris('Tanggal', d.tanggal)}
+            ${baris('ID Pelanggan', d.id_pelanggan)}${baris('Modem 1', d.modem_1)}${baris('Modem 2', d.modem_2)}
+            ${baris('Vendor', d.nama_vendor)}${baris('Nomor Inet', d.nomor_inet)}${baris('Alamat', d.lokasi)}
+        </div>
+        <div style="padding:8px 14px;border-top:1px solid #f3f4f6;background:#fff;text-align:right">
+            <a href="https://www.google.com/maps?q=${d.titik.join(',')}" target="_blank" rel="noopener" style="font-size:11px;color:${o.warna};text-decoration:none">↗ Buka Maps</a>
+        </div>
+    </div>`;
+
+            function gambar() {
+                const q = el('search').value.trim().toLowerCase();
+                const data = semua.filter(d =>
+                    (!q || [d.nama_toko, d.kode_toko, d.lokasi].some(v => String(v ?? '').toLowerCase().includes(q))) &&
+                    (!el('koneksi').value || d.kategori === el('koneksi').value) &&
+                    (!el('branch').value || d.branch === el('branch').value));
+                const bertitik = data.filter(d => d.titik);
+                grup.clearLayers();
+                bertitik.forEach(d => L.marker(d.titik, {
+                    icon: ikon[d.kategori]
+                }).bindPopup(popup(d), {
+                    className: 'lf-midi',
+                    maxWidth: 260,
+                    minWidth: 220
+                }).addTo(grup));
+                el('count').textContent = `${bertitik.length} titik di peta dari ${data.length} toko`;
+                o.pas();
             }
 
-            fetch('<?= site_url('Alfamidi/getMapData') ?>')
+            // peta di tab yang tersembunyi baru dipaskan saat tab-nya dibuka
+            o.pas = () => {
+                if (grup.getLayers().length && peta.getSize().x) peta.fitBounds(grup.getBounds().pad(0.12), { maxZoom: 17 });
+            };
+            peta.pas = o.pas;
+
+            ['search', 'koneksi', 'branch'].forEach(n => el(n).addEventListener('input', gambar));
+
+            fetch(o.url)
                 .then(r => {
                     if (!r.ok) throw 0;
                     return r.json();
                 })
                 .then(res => {
-                    allData = Array.isArray(res) ? res : (res.data || []);
-                    const a = allData.filter(d => statusLabel(d) === 'Aktif').length;
-                    document.getElementById('midi_s_total').textContent = allData.length;
-                    document.getElementById('midi_s_aktif').textContent = a;
-                    document.getElementById('midi_s_nonaktif').textContent = allData.length - a;
-                    document.getElementById('midi_update_lbl').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
-                    fillSel('midi_f_dc', allData.map(d => d.nama_dc));
-                    fillSel('midi_f_vendor', allData.map(d => d.nama_vendor));
-                    render(allData);
-                    document.getElementById('midi_map_loader').style.display = 'none';
+                    semua = res;
+                    const ada = semua.filter(d => d.titik).length;
+                    el('total').textContent = semua.length;
+                    el('ada').textContent = ada;
+                    el('tanpa').textContent = semua.length - ada;
+                    el('update_lbl').textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID');
+                    [...new Set(semua.map(d => d.branch).filter(Boolean))].sort().forEach(b => el('branch').add(new Option(b, b)));
+                    gambar();
+                    if (el('map_loader')) el('map_loader').style.display = 'none';
                 })
                 .catch(() => {
-                    document.getElementById('midi_map_loader').innerHTML = '<p style="color:#dc2626;font-size:13px">Gagal memuat data dari server.</p>';
+                    el('count').textContent = 'Gagal memuat data dari server.';
+                    if (el('map_loader')) el('map_loader').innerHTML = '<p style="color:#dc2626;font-size:13px">Gagal memuat data dari server.</p>';
                 });
-        })();
+        }
+
+        buatPeta({ toko: 'alfamidi', id: 'midi', wadah: 'midi_map', warna: '#185a82', url: '<?= site_url('Alfamidi/getMapData') ?>' });
+        buatPeta({ toko: 'lawson', id: 'lawson', wadah: 'mapLawson', warna: '#166534', url: '<?= site_url('Lawson/getMapData') ?>' });
     </script>
 
     <!-- Sidebar, dropdown, submenu, showStore — SATU blok, tanpa duplikat -->
@@ -1616,13 +1113,11 @@
 
             document.getElementById('alfamidiSection').style.display = 'none';
             document.getElementById('lawsonSection').style.display = 'none';
-            document.getElementById('alfamartSection').style.display = 'none';
             document.getElementById(store + 'Section').style.display = 'block';
 
             setTimeout(() => {
-                if (store === 'lawson' && lawsonMap) lawsonMap.invalidateSize();
-                if (store === 'alfamart' && alfamartMap) alfamartMap.invalidateSize();
-                if (store === 'alfamidi' && midiMap) midiMap.invalidateSize();
+                PETA[store].invalidateSize();
+                PETA[store].pas();
             }, 50);
         }
 

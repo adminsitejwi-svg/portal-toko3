@@ -101,6 +101,11 @@ class HakAkses
                 $this->boleh[strtolower($r['halaman'])] = true;
             }
 
+            // menu yang sudah dihilangkan dari sidebar: hanya Administrator
+            foreach ($this->config->menuNonaktif as $k) {
+                unset($this->boleh[strtolower($k)]);
+            }
+
             // kunci lama 'HistoryReport' (sebelum Daily Report dipisah per kategori) = semua halaman Daily Report
             if (isset($this->boleh['historyreport'])) {
                 foreach (array_keys(HistoryReportModel::HALAMAN) as $slug) {
