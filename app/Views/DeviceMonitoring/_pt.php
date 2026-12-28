@@ -11,15 +11,23 @@ foreach ($device as $d) {
     $deviceDari[(int) ($d['judul_id'] ?? 0)][] = $d;
 }
 
+// ikon judul / sub judul / PT, digambar ulang dari public/d/tampilan iconn.jpg (15 x 15 piksel)
+$ikonGrup = '<svg class="ip-ikon" viewBox="0 0 15 15" aria-hidden="true">'
+    . '<path fill="none" stroke="currentColor" d="M.5 5V.5h10V3"/>'
+    . '<path fill="#fff" d="M4 4h11v6H4z"/><path fill="none" stroke="currentColor" d="M4.5 8V4.5h10v5H13"/>'
+    . '<path fill="#e58fb0" d="M6 6h5v2H6z"/><path fill="#b5b5b5" d="M12 6h1v2h-1z"/>'
+    . '<path fill="#fff" stroke="currentColor" d="M.5 9.5h10v5H.5z"/>'
+    . '<path fill="#b0607f" d="M2 11h3v2H2z"/><path fill="#8f8f8f" d="M7 11h2v2H7z"/></svg>';
+
 $daunDevice = static function (array $d) use ($groupBadge): string {
     return '<a class="ip-item ip-leaf" role="button" tabindex="0" data-pilih="device" data-id="' . (int) $d['id'] . '" title="' . esc($d['hostname'] . ' - ' . $d['ip_address'], 'attr') . '">'
         . '<i class="ti ' . $groupBadge((string) $d['device_group'])[1] . ' ip-status"></i><span>' . esc($d['hostname']) . '<small class="ip-leaf-desk">' . esc($d['ip_address']) . '</small></span></a>';
 };
-$cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $daunDevice): string {
+$cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $daunDevice, $ikonGrup): string {
     $html = '';
     foreach ($anakDari[$induk] ?? [] as $j) {
         $html .= '<div class="ip-grup"><a class="ip-item ip-folder" role="button" tabindex="0" data-pilih="judul" data-id="' . (int) $j['id'] . '" title="' . esc($j['nama'], 'attr') . '">'
-            . '<i class="ti ti-chevron-right ip-caret"></i><i class="ti ti-folder"></i><span>' . esc($j['nama']) . '</span><em></em></a>'
+            . '<i class="ip-caret"></i>' . $ikonGrup . '<span>' . esc($j['nama']) . '</span><em></em></a>'
             . '<div class="ip-anak">' . $cabang((int) $j['id']) . '</div></div>';
     }
     foreach ($deviceDari[$induk] ?? [] as $d) {
@@ -165,12 +173,22 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
         margin-top: 6px;
     }
 
-    .ip-pt .ti-building-skyscraper {
-        color: #2f6bff;
+    .ip-ikon {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        color: var(--rf-muted);
+        shape-rendering: crispEdges;
     }
 
-    .ip-folder .ti-folder {
-        color: #f59e0b;
+    .ip-card-nama .ip-ikon {
+        width: 22px;
+        height: 22px;
+        shape-rendering: auto;
+    }
+
+    .ip-item.is-aktif .ip-ikon {
+        color: #1e293b;
     }
 
     .ip-leaf {
@@ -217,21 +235,62 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
         color: rgba(255, 255, 255, .85);
     }
 
+    /* kotak + (tertutup) / - (terbuka) */
     .ip-caret {
-        font-size: 13px;
-        color: var(--rf-muted);
-        transition: transform .15s;
+        position: relative;
+        z-index: 1;
+        flex: none;
+        box-sizing: border-box;
+        width: 11px;
+        height: 11px;
+        border: 1px solid #868686;
+        background: linear-gradient(#777, #777) center / 5px 1px no-repeat, linear-gradient(#777, #777) center / 1px 5px no-repeat #fff;
+    }
+
+    /* area klik lebih besar dari kotaknya */
+    .ip-caret::after {
+        content: "";
+        position: absolute;
+        inset: -9px -5px -9px -9px;
     }
 
     .ip-grup.is-buka>.ip-item .ip-caret {
-        transform: rotate(90deg);
+        background: linear-gradient(#777, #777) center / 5px 1px no-repeat #fff;
     }
 
     .ip-anak {
         display: none;
-        margin-left: 14px;
-        padding-left: 6px;
-        border-left: 1px dashed var(--rf-border);
+        margin-left: 21px;
+    }
+
+    /* garis penghubung: lurus lewat tengah kotak +/-, berhenti di isi terakhir */
+    .ip-anak>* {
+        position: relative;
+    }
+
+    .ip-anak>*::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 13px;
+        width: 1px;
+        background: var(--rf-muted);
+        opacity: .45;
+        pointer-events: none;
+    }
+
+    .ip-anak>.ip-grup:last-child::before {
+        bottom: auto;
+        height: 16px;
+    }
+
+    .ip-anak>.ip-leaf {
+        padding-left: 26px;
+    }
+
+    .ip-anak>.ip-leaf:last-child::before {
+        bottom: 50%;
     }
 
     .ip-grup.is-buka>.ip-anak {
@@ -702,7 +761,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
         <div class="ip-tree" id="ipTree">
             <div class="ip-grup is-buka">
                 <a class="ip-item ip-pt" role="button" tabindex="0" data-pilih="pt" data-id="0">
-                    <i class="ti ti-chevron-right ip-caret"></i><i class="ti ti-building-skyscraper"></i><span title="<?= esc($namaPt, 'attr') ?>"><?= esc($namaPt) ?></span><em></em>
+                    <i class="ip-caret"></i><?= $ikonGrup ?><span title="<?= esc($namaPt, 'attr') ?>"><?= esc($namaPt) ?></span><em></em>
                 </a>
                 <div class="ip-anak"><?= $cabang(0) ?></div>
             </div>
@@ -958,6 +1017,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
     function termasuk(judul, pilihan) {
         return pilihan === 0 || judul === pilihan || (JUDUL.has(judul) && JUDUL.get(judul).leluhur.includes(pilihan));
     }
+    const IKON_GRUP = <?= json_encode($ikonGrup, $jsonAman) ?>;
     const subDari = id => [...JUDUL.values()].filter(j => j.induk === id);
     const kataCari = () => $id('cariDevice').value.trim();
 
@@ -1091,7 +1151,7 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
                 const dev = list.filter(d => termasuk(d.judul, x.id)).length;
                 return `<div class="ip-card-row">
                     <button type="button" class="ip-card-nama" onclick="pilih('judul', ${x.id})">
-                        <i class="ti ${id ? 'ti-folders text-green-500' : 'ti-folder text-yellow-500'} text-xl"></i><b>${escapeHtml(x.nama)}</b>
+                        ${IKON_GRUP}<b>${escapeHtml(x.nama)}</b>
                         ${sub ? `<span class="ip-jml">${sub} sub judul</span>` : ''}
                         ${dev ? `<span class="ip-jml is-device">${dev} device</span>` : ''}
                     </button>
