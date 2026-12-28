@@ -137,48 +137,28 @@ class RFOModel extends BaseModel
     }
 
     /**
-     * Data RFO di Beranda.
-     * - rfo: gangguan bulan ini + yang bulan sebelumnya tetapi belum Resolved; yang belum selesai di atas
-     * - penyebab: jumlah RFO bulan ini per penyebab (nama => jumlah), terbanyak dulu
+     * Data RFO di Beranda: semua RFO, yang belum selesai di atas.
+     * Pilihan bulan & PT serta hitungan grafik "Penyebab gangguan" dikerjakan di view manager/_rfo.
      *
-     * @return array{rfo: list<array>, penyebab: array<string, int>, total: int}
+     * @return array{rfo: list<array>}
      */
     public function dasbor(): array
     {
-        $kini  = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta'));
-        $awal  = $kini->format('Y-m-01 00:00:00');
-        $akhir = $kini->modify('first day of next month')->format('Y-m-01 00:00:00');
+        $kini = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
 
         $rfo = $this->builder()
             ->select('id, rfo_id, perusahaan, waktu_gangguan, waktu_selesai, penyebab, impact, status')
-            ->groupStart()
-                ->groupStart()->where('waktu_gangguan >=', $awal)->where('waktu_gangguan <', $akhir)->groupEnd()
-                ->orWhere('status !=', 'Resolved')
-            ->groupEnd()
             ->orderBy("FIELD(status, 'On Progress', 'Monitoring', 'Pending', 'Resolved')", '', false)
             ->orderBy('waktu_gangguan', 'DESC')->orderBy('id', 'DESC')
             ->get()->getResultArray();
 
-        $jumlah = $nama = [];
         foreach ($rfo as &$r) {
             $r['penyebab'] = trim(preg_replace('/\s+/u', ' ', $r['penyebab']) ?? $r['penyebab']);
-            $r['durasi']   = self::durasi($r['waktu_gangguan'], $r['waktu_selesai'] ?: ($r['status'] === 'Resolved' ? null : $kini->format('Y-m-d H:i:s')));
-
-            if ($r['waktu_gangguan'] >= $awal && $r['waktu_gangguan'] < $akhir) {
-                $k = mb_strtolower($r['penyebab']); // beda huruf besar/kecil = penyebab yang sama
-                $nama[$k] ??= $r['penyebab'];
-                $jumlah[$k] = ($jumlah[$k] ?? 0) + 1;
-            }
+            $r['durasi']   = self::durasi($r['waktu_gangguan'], $r['waktu_selesai'] ?: ($r['status'] === 'Resolved' ? null : $kini));
         }
         unset($r);
-        arsort($jumlah);
 
-        $penyebab = [];
-        foreach ($jumlah as $k => $n) {
-            $penyebab[$nama[$k]] = $n;
-        }
-
-        return ['rfo' => $rfo, 'penyebab' => $penyebab, 'total' => array_sum($penyebab)];
+        return ['rfo' => $rfo];
     }
 
     /** Lama gangguan: "28 menit", "2 jam 15 menit", "3 hari 4 jam"; '-' bila waktunya tidak lengkap / terbalik. */

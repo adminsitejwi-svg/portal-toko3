@@ -20,8 +20,8 @@ class DashboardManager extends BaseController
         // Rekap RFO & penyebab gangguan, hanya untuk akun yang boleh membuka halaman RFO
         $dasbor = HakAkses::instance()->bisa('RFO') ? (new RFOModel())->dasbor() : null;
 
-        // Status Maintenance Report bulan ini, hanya untuk akun yang boleh membuka halamannya
-        $statusTiket = HakAkses::instance()->bisa('MaintenanceReport') ? (new MaintenanceReportModel())->statusBulanIni() : null;
+        // Status Maintenance Report per bulan, hanya untuk akun yang boleh membuka halamannya
+        $statusTiket = HakAkses::instance()->bisa('MaintenanceReport') ? (new MaintenanceReportModel())->statusPerBulan() : null;
 
         // Aktivitas terbaru (Shift Handover), hanya kategori Daily Report yang boleh dibuka akun ini
         $kategori = array_values(array_filter(

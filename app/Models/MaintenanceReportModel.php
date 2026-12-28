@@ -50,27 +50,24 @@ class MaintenanceReportModel extends BaseModel
     ];
 
     /**
-     * "Status Maintenance Report" di Beranda: jumlah report bulan ini (Tanggal Report) per status.
-     * Hasil Duplikat adalah tiket yang sama, jadi hanya salinan terakhirnya yang dihitung.
+     * "Status Maintenance Report" di Beranda: jumlah report per bulan (Tanggal Report) dan status.
+     * Hasil Duplikat adalah report yang sama, jadi hanya salinan terakhirnya yang dihitung.
      *
-     * @return array<string, int> [status => jumlah], semua status selalu ada
+     * @return array<string, array<string, int>> ['2026-12' => [status => jumlah]], bulan terbaru dulu
      */
-    public function statusBulanIni(): array
+    public function statusPerBulan(): array
     {
-        $kini = new \DateTimeImmutable('now', new \DateTimeZone('Asia/Jakarta'));
-
-        $b = $this->db->table($this->table . ' t')->select('t.status, COUNT(*) AS jumlah')
-            ->where('COALESCE(t.tanggal_report, DATE(t.created_at)) >=', $kini->format('Y-m-01'))
-            ->where('COALESCE(t.tanggal_report, DATE(t.created_at)) <=', $kini->format('Y-m-t'));
+        $b = $this->db->table($this->table . ' t')
+            ->select("DATE_FORMAT(COALESCE(t.tanggal_report, t.created_at), '%Y-%m') AS bulan, t.status, COUNT(*) AS jumlah", false);
         if ($this->db->fieldExists('asal_id', $this->table)) {
             $b->where("NOT EXISTS (SELECT 1 FROM {$this->table} s WHERE s.asal_id = t.id)", null, false);
         }
 
-        $jumlah = array_fill_keys(array_keys(self::STATUS), 0);
-        foreach ($b->groupBy('t.status')->get()->getResultArray() as $r) {
-            $jumlah[$r['status']] = (int) $r['jumlah'];
+        $out = [];
+        foreach ($b->groupBy('bulan, t.status')->orderBy('bulan', 'DESC')->get()->getResultArray() as $r) {
+            $out[(string) $r['bulan']][$r['status']] = (int) $r['jumlah'];
         }
 
-        return $jumlah;
+        return $out;
     }
 }

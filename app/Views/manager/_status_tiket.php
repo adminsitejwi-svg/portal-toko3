@@ -1,9 +1,9 @@
 <?php
 /**
- * Beranda: "Status Maintenance Report" bulan ini (tampilan mengikuti dashboard lead.jwi.id).
- * Data dari MaintenanceReportModel::statusBulanIni().
+ * Beranda: "Status Maintenance Report" (tampilan mengikuti dashboard lead.jwi.id).
+ * Data dari MaintenanceReportModel::statusPerBulan().
  *
- * @var array<string, int> $status status => jumlah
+ * @var array<string, array<string, int>> $status bulan ('2026-12') => [status => jumlah]
  */
 // status => warna
 $tampil = [
@@ -12,13 +12,14 @@ $tampil = [
     'Pending'     => '#e5943a',
     'Monitoring'  => '#8b6be0',
 ];
-$total = array_sum(array_intersect_key($status, $tampil));
+$kini = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m');
 ?>
 <style>
     .st-kartu { padding: 28px 24px; margin-bottom: 24px; }
     .st-kartu h2 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.4; color: var(--ra-heading); }
-    .st-kartu > p { margin: 4px 0 0; font-size: 14px; color: var(--ra-muted); }
-    .st-bar { display: flex; gap: 2px; height: 9px; margin: 24px 0 14px; border-radius: 5px; overflow: hidden; background: var(--ra-border); }
+    .st-atas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .st-bulan { width: 160px; height: 38px; padding: 0 6px 0 10px !important; border: 1px solid var(--ra-border) !important; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ra-heading) !important; background-color: var(--ra-card) !important; cursor: pointer; }
+    .st-bar { display: flex; gap: 2px; height: 9px; margin: 20px 0 14px; border-radius: 5px; overflow: hidden; background: var(--ra-border); }
     .st-bar.ada { background: none; }
     .st-bar span { flex: 1 1 0; min-width: 6px; }
     .st-ket { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--ra-text); }
@@ -30,28 +31,55 @@ $total = array_sum(array_intersect_key($status, $tampil));
 </style>
 
 <section class="db-card st-kartu" id="stTiket" aria-labelledby="stJudul">
-    <h2 id="stJudul">Status Maintenance Report</h2>
-    <p>Pembagian <?= number_format($total, 0, ',', '.') ?> report bulan ini</p>
-    <div class="st-bar <?= $total ? 'ada' : '' ?>" aria-hidden="true">
-        <?php foreach ($tampil as $k => $warna) : ?>
-            <?php if ($status[$k]) : ?>
-                <span style="flex-grow:<?= $status[$k] ?>;background:<?= $warna ?>" data-tip="<?= $k ?>: <?= number_format($status[$k], 0, ',', '.') ?> report"></span>
-            <?php endif; ?>
-        <?php endforeach; ?>
+    <div class="st-atas">
+        <h2 id="stJudul">Status Maintenance Report</h2>
+        <select class="st-bulan" aria-label="Pilih bulan dan tahun" title="Pilih bulan dan tahun">
+            <option value="">Semua data</option>
+        </select>
     </div>
+    <div class="st-bar" aria-hidden="true"></div>
     <ul class="st-ket">
         <?php foreach ($tampil as $k => $warna) : ?>
-            <li><i style="background:<?= $warna ?>"></i><?= $k ?> <strong><?= number_format($status[$k], 0, ',', '.') ?></strong></li>
+            <li><i style="background:<?= $warna ?>"></i><?= $k ?> <strong data-status="<?= $k ?>">0</strong></li>
         <?php endforeach; ?>
     </ul>
     <div class="st-tip" hidden></div>
 </section>
 
 <script>
-    // Status Maintenance Report: keterangan mengikuti kursor saat bar disorot
+    // Status Maintenance Report: pilih bulan & tahun, keterangan mengikuti kursor saat bar disorot
     (function() {
-        const bar = document.querySelector('#stTiket .st-bar');
-        const tip = document.querySelector('#stTiket .st-tip');
+        const DATA = <?= json_encode((object) $status, JSON_HEX_TAG) ?>;
+        const WARNA = <?= json_encode($tampil) ?>;
+        const box = document.getElementById('stTiket');
+        const bar = box.querySelector('.st-bar');
+        const tip = box.querySelector('.st-tip');
+        const bulan = box.querySelector('.st-bulan');
+
+        // bulan sekarang + semua bulan yang punya report, terbaru dulu
+        [...new Set(['<?= $kini ?>', ...Object.keys(DATA)])].filter(Boolean).sort().reverse().forEach(k => {
+            const [tahun, bln] = k.split('-').map(Number);
+            bulan.add(new Option(new Date(tahun, bln - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }), k));
+        });
+
+        function tampil() {
+            const isi = bulan.value ? [DATA[bulan.value] || {}] : Object.values(DATA);
+            bar.replaceChildren();
+            Object.entries(WARNA).forEach(([status, warna]) => {
+                const n = isi.reduce((j, b) => j + (b[status] || 0), 0);
+                const teks = n.toLocaleString('id-ID');
+                box.querySelector('[data-status="' + status + '"]').textContent = teks;
+                if (!n) return;
+                const s = document.createElement('span');
+                s.style.cssText = 'flex-grow:' + n + ';background:' + warna;
+                s.dataset.tip = status + ': ' + teks + ' report';
+                bar.append(s);
+            });
+            bar.classList.toggle('ada', bar.childElementCount > 0);
+        }
+        bulan.addEventListener('change', tampil);
+        tampil();
+
         document.body.append(tip); // di luar kartu supaya posisinya mengikuti layar
         bar.addEventListener('pointermove', e => {
             const teks = e.target.dataset.tip;

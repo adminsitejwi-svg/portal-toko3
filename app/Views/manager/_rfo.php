@@ -3,29 +3,34 @@
  * Beranda: "Reason For Outage (RFO)" & "Penyebab gangguan" (tampilan mengikuti dashboard lead.jwi.id).
  * Data dari halaman RFO, lihat RFOModel::dasbor().
  *
- * @var list<array>        $rfo
- * @var array<string, int> $penyebab nama => jumlah bulan ini, terbanyak dulu
- * @var int                $total
+ * @var list<array> $rfo
  */
+use App\Models\RFOModel;
+
 $warnaStatus = ['On Progress' => 'is-biru', 'Monitoring' => 'is-ungu', 'Pending' => 'is-oranye', 'Resolved' => 'is-hijau'];
 
-// paling banyak 6 baris: 5 penyebab terbanyak + sisanya digabung
-if (count($penyebab) > 6) {
-    $sisa     = array_sum(array_slice($penyebab, 5));
-    $penyebab = array_slice($penyebab, 0, 5, true);
-    $penyebab['Lainnya'] = ($penyebab['Lainnya'] ?? 0) + $sisa;
+// pilihan PT: semua PT di form RFO + PT lain yang masih ada di data lama
+$daftarPt = array_unique(array_merge(array_keys(RFOModel::PERUSAHAAN), array_column($rfo, 'perusahaan')));
+
+// pilihan bulan: bulan ini + semua bulan yang punya RFO, terbaru dulu ('2026-12' => 'Desember 2026')
+$namaBulan   = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+$daftarBulan = [(new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m') => ''];
+foreach ($rfo as $r) {
+    $daftarBulan[substr($r['waktu_gangguan'], 0, 7)] = '';
 }
-$warna = ['#adcef9', '#74acf5', '#3385f0', '#2f62a8', '#8b7bea', '#94a3b8'];
-$persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
+krsort($daftarBulan);
+foreach ($daftarBulan as $k => $v) {
+    $daftarBulan[$k] = ($namaBulan[(int) substr($k, 5)] ?? '-') . ' ' . substr($k, 0, 4);
+}
 ?>
 <style>
     .gp-grid { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); margin-bottom: 24px; overflow: hidden; }
     .gp-kiri { display: flex; flex-direction: column; padding: 28px 24px; min-width: 0; }
-    .gp-kanan { padding: 28px 24px; border-left: 1px solid var(--ra-border); background: var(--ra-body); }
+    .gp-kanan { display: flex; flex-direction: column; min-width: 0; padding: 28px 24px; border-left: 1px solid var(--ra-border); background: var(--ra-body); }
     .gp-grid h2 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.4; color: var(--ra-heading); }
     .gp-ket { margin: 4px 0 0; font-size: 14px; color: var(--ra-muted); }
     .gp-atas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-    .gp-cari { display: flex; align-items: center; gap: 8px; width: 240px; max-width: 100%; height: 38px; padding: 0 12px; border-radius: 6px; background: var(--ra-hover); color: var(--ra-heading); }
+    .gp-cari { display: flex; align-items: center; gap: 8px; width: 200px; max-width: 100%; height: 38px; padding: 0 12px; border-radius: 6px; background: var(--ra-hover); color: var(--ra-heading); }
     .gp-cari:focus-within { outline: 2px solid #3385f0; }
     .gp-cari input { flex: 1; min-width: 0; padding: 0 !important; border: 0 !important; outline: 0; box-shadow: none !important; background: transparent !important; font-size: 14px; color: inherit !important; }
     .gp-cari input::placeholder { color: var(--ra-muted); }
@@ -51,8 +56,10 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
     html.dark .gp-pil.is-hijau { color: #7fe0b8; background: rgba(30, 175, 120, .2); }
     .gp-kosong { padding: 32px 12px; text-align: center; font-size: 14px; color: var(--ra-muted); }
     .gp-kaki { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 52px; padding: 8px 14px; border-radius: 10px; font-size: 13px; color: var(--ra-heading); background: var(--ra-hover); }
-    .gp-alat { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-    .gp-batas { width: auto; height: 38px; padding: 0 28px 0 10px !important; border: 1px solid var(--ra-border) !important; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ra-heading) !important; background-color: var(--ra-card) !important; cursor: pointer; }
+    .gp-alat { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .gp-batas { width: auto; height: 38px; padding: 0 6px 0 10px !important; border: 1px solid var(--ra-border) !important; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ra-heading) !important; background-color: var(--ra-card) !important; cursor: pointer; }
+    .gp-bulan { width: 150px; }
+    .gp-pt { width: 200px; max-width: 100%; text-overflow: ellipsis; }
     .gp-kaki button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; border: 0; background: none; font-size: 13px; font-weight: 600; color: #3385f0; cursor: pointer; }
     html.dark .gp-kaki button { color: #7ab2ff; }
     .gp-kaki button:disabled, html.dark .gp-kaki button:disabled { color: var(--ra-muted); opacity: .7; cursor: default; }
@@ -64,7 +71,7 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
     .gp-donat circle { fill: none; stroke-width: 7; }
     .gp-donat p { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; font-size: 14px; color: var(--ra-muted); }
     .gp-donat strong { font-size: 32px; font-weight: 700; line-height: 1.3; color: var(--ra-heading); }
-    .gp-daftar { margin: 0; padding: 0; list-style: none; }
+    .gp-daftar { margin: 0 0 16px; padding: 0; list-style: none; }
     .gp-daftar li { display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--ra-border); font-size: 14px; color: var(--ra-text); }
     .gp-daftar i { flex: none; width: 7px; height: 24px; border-radius: 4px; }
     .gp-daftar li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -77,6 +84,13 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
     @media (min-width: 1501px) and (max-width: 1750px) {
         .gp-tabel .gp-waktu { display: none; }
         .gp-klip { min-width: 90px; }
+        .gp-alat { gap: 8px; }
+        .gp-pt { width: 125px; }
+        .gp-bulan { width: 146px; }
+        .gp-alat [data-gp="batas"] { width: 68px; }
+        .gp-cari { width: 140px; }
+        .gp-kanan .gp-kaki button span { display: none; }
+        .gp-kanan .gp-kaki button { min-width: 36px; justify-content: center; font-size: 17px; }
     }
     @media (max-width: 1500px) {
         .gp-grid { grid-template-columns: minmax(0, 1fr); }
@@ -86,6 +100,7 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
     @media (max-width: 640px) {
         .gp-kiri, .gp-kanan { padding: 18px; }
         .gp-alat, .gp-cari { width: 100%; }
+        .gp-pt, .gp-bulan { flex: 1; min-width: 130px; }
     }
 </style>
 
@@ -94,9 +109,20 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
         <div class="gp-atas">
             <div>
                 <h2 id="gpJudul">Reason For Outage (RFO)</h2>
-                <p class="gp-ket">RFO bulan ini dan yang belum selesai</p>
             </div>
             <div class="gp-alat">
+                <select class="gp-batas gp-pt" data-gp="pt" aria-label="Pilih PT" title="Pilih PT">
+                    <option value="">Semua PT</option>
+                    <?php foreach ($daftarPt as $pt) : ?>
+                        <option value="<?= esc($pt, 'attr') ?>"><?= esc($pt) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select class="gp-batas gp-bulan" data-gp="bulan" aria-label="Pilih bulan dan tahun" title="Pilih bulan dan tahun">
+                    <option value="">Semua data</option>
+                    <?php foreach ($daftarBulan as $k => $nama) : ?>
+                        <option value="<?= esc($k, 'attr') ?>"><?= esc($nama) ?></option>
+                    <?php endforeach; ?>
+                </select>
                 <select class="gp-batas" data-gp="batas" aria-label="Jumlah data per halaman" title="Jumlah data per halaman">
                     <?php foreach ([5, 10, 25, 50, 100] as $n) : ?>
                         <option value="<?= $n ?>" <?= $n === 10 ? 'selected' : '' ?>><?= $n ?></option>
@@ -123,7 +149,7 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
                 </thead>
                 <tbody>
                     <?php foreach ($rfo as $i => $r) : ?>
-                        <tr <?= $i >= 10 ? 'hidden' : '' ?>>
+                        <tr data-pt="<?= esc($r['perusahaan'], 'attr') ?>" data-bulan="<?= esc(substr($r['waktu_gangguan'], 0, 7), 'attr') ?>" <?= $i >= 10 ? 'hidden' : '' ?>>
                             <td class="gp-rapat"><a href="<?= site_url('RFO/view/' . $r['id']) ?>" class="gp-nama"><i class="ti ti-file-alert" aria-hidden="true"></i><span><?= esc($r['rfo_id']) ?></span></a></td>
                             <td><?= esc($r['perusahaan']) ?></td>
                             <td><span class="gp-klip" title="<?= esc($r['penyebab'], 'attr') ?>"><?= esc($r['penyebab']) ?></span></td>
@@ -136,7 +162,7 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
                 </tbody>
             </table>
         </div>
-        <p class="gp-kosong" data-gp="kosong" <?= $rfo ? 'hidden' : '' ?>><?= $rfo ? 'Tidak ada RFO yang cocok.' : 'Belum ada RFO bulan ini.' ?></p>
+        <p class="gp-kosong" data-gp="kosong" <?= $rfo ? 'hidden' : '' ?>><?= $rfo ? 'Tidak ada RFO yang cocok.' : 'Belum ada RFO.' ?></p>
         <div class="gp-kaki">
             <span data-gp="info" role="status"></span>
             <button type="button" data-gp="semua">Tampilkan semua</button>
@@ -145,40 +171,106 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
         </div>
     </section>
 
-    <section class="gp-kanan" aria-labelledby="gpJudulSebab">
+    <section class="gp-kanan" id="gpSebab" aria-labelledby="gpJudulSebab">
         <h2 id="gpJudulSebab">Penyebab gangguan</h2>
-        <p class="gp-ket">RFO dalam bulan ini</p>
+        <p class="gp-ket" data-gp="ket">Semua data</p>
         <div class="gp-donat">
-            <svg viewBox="0 0 200 200" aria-hidden="true">
-                <circle cx="100" cy="100" r="92" stroke="var(--ra-border)" <?= $total ? 'stroke-opacity="0"' : '' ?>></circle>
-                <?php $mulai = 0; $no = 0; $celah = count($penyebab) > 1 ? 1 : 0; ?>
-                <?php foreach ($penyebab as $n) : ?>
-                    <circle cx="100" cy="100" r="92" pathLength="100" stroke="<?= $warna[$no++] ?>" stroke-dasharray="<?= round(max($persen($n) - $celah, .4), 2) ?> 100" stroke-dashoffset="<?= round(-$mulai, 2) ?>"></circle>
-                    <?php $mulai += $persen($n); ?>
-                <?php endforeach; ?>
-            </svg>
-            <p><strong><?= number_format($total, 0, ',', '.') ?></strong><span>total RFO</span></p>
+            <svg viewBox="0 0 200 200" aria-hidden="true"></svg>
+            <p><strong data-gp="total">0</strong><span>total RFO</span></p>
         </div>
-        <?php if ($penyebab) : ?>
-            <ul class="gp-daftar">
-                <?php $no = 0; ?>
-                <?php foreach ($penyebab as $nama => $n) : ?>
-                    <li>
-                        <i style="background:<?= $warna[$no++] ?>"></i>
-                        <span><?= esc((string) $nama) ?></span>
-                        <strong><?= number_format($persen($n), 1, ',', '.') ?>%</strong>
-                        <span class="gp-kali"><span class="gp-pil"><?= $n ?> kali</span></span>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-        <?php else : ?>
-            <p class="gp-kosong">Belum ada RFO bulan ini.</p>
-        <?php endif; ?>
+        <ul class="gp-daftar"></ul>
+        <p class="gp-kosong" data-gp="kosong" hidden>Belum ada RFO.</p>
+        <div class="gp-kaki">
+            <span data-gp="info" role="status"></span>
+            <button type="button" data-gp="sebelum" aria-label="Penyebab sebelumnya"><i class="ti ti-chevron-left" aria-hidden="true"></i> <span>Sebelumnya</span></button>
+            <button type="button" data-gp="berikut" aria-label="Penyebab berikutnya"><span>Berikutnya</span> <i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+        </div>
     </section>
 </div>
 
 <script>
-    // Tabel RFO: cari, batas baris per halaman, tampilkan semua
+    // Penyebab gangguan: dihitung dari RFO di bulan & PT yang dipilih, 6 baris per halaman
+    const gpSebab = (function() {
+        const PER_HAL = 6;
+        // diulang bila penyebabnya lebih banyak dari daftar warna
+        const WARNA = ['#adcef9', '#74acf5', '#3385f0', '#2f62a8', '#8b7bea', '#4fb3bf', '#5fbf8f', '#e0a84e', '#d97b8f', '#94a3b8'];
+        const box = document.getElementById('gpSebab');
+        const el = nama => box.querySelector('[data-gp="' + nama + '"]');
+        const svg = box.querySelector('svg');
+        const daftar = box.querySelector('.gp-daftar');
+        let baris = [];
+        let hal = 0;
+
+        function tampil() {
+            const akhirHal = Math.max(Math.ceil(baris.length / PER_HAL) - 1, 0);
+            const dari = hal * PER_HAL;
+            const sampai = Math.min(dari + PER_HAL, baris.length);
+            // tinggi dikunci supaya kartu tidak naik-turun di halaman terakhir
+            daftar.style.minHeight = hal ? daftar.offsetHeight + 'px' : '';
+            baris.forEach((li, i) => li.hidden = i < dari || i >= sampai);
+            el('info').textContent = baris.length ? (dari + 1) + '-' + sampai + ' dari ' + baris.length + ' penyebab' : '';
+            el('sebelum').disabled = hal === 0;
+            el('berikut').disabled = hal >= akhirHal;
+        }
+
+        function lingkaran(atribut) {
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            Object.entries({ cx: 100, cy: 100, r: 92, ...atribut }).forEach(([k, v]) => c.setAttribute(k, v));
+            svg.append(c);
+        }
+
+        function buatBaris(nama, persen, jumlah, warna) {
+            const li = document.createElement('li');
+            li.innerHTML = '<i></i><span></span><strong></strong><span class="gp-kali"><span class="gp-pil"></span></span>';
+            li.children[0].style.background = warna;
+            li.children[1].textContent = nama;
+            li.children[2].textContent = persen.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+            li.querySelector('.gp-pil').textContent = jumlah + ' kali';
+            return li;
+        }
+
+        el('sebelum').addEventListener('click', () => {
+            hal--;
+            tampil();
+        });
+        el('berikut').addEventListener('click', () => {
+            hal++;
+            tampil();
+        });
+        window.addEventListener('resize', () => daftar.style.minHeight = '');
+
+        // sebab: daftar penyebab (satu isi per RFO), ket: keterangan di bawah judul
+        return function(sebab, ket) {
+            const hitung = new Map();
+            sebab.forEach(nama => {
+                const k = nama.toLowerCase(); // beda huruf besar/kecil = penyebab yang sama
+                const h = hitung.get(k) || { nama, jumlah: 0 };
+                h.jumlah++;
+                hitung.set(k, h);
+            });
+            const urut = [...hitung.values()].sort((a, b) => b.jumlah - a.jumlah);
+
+            svg.replaceChildren();
+            if (!urut.length) lingkaran({ stroke: 'var(--ra-border)' });
+            let mulai = 0;
+            baris = urut.map((h, i) => {
+                const persen = h.jumlah / sebab.length * 100;
+                const warna = WARNA[i % WARNA.length];
+                const celah = urut.length > 1 ? Math.min(1, persen / 3) : 0; // jarak antar potongan
+                lingkaran({ pathLength: 100, stroke: warna, 'stroke-dasharray': (persen - celah) + ' 100', 'stroke-dashoffset': -mulai });
+                mulai += persen;
+                return buatBaris(h.nama, persen, h.jumlah, warna);
+            });
+            daftar.replaceChildren(...baris);
+            el('total').textContent = sebab.length.toLocaleString('id-ID');
+            el('ket').textContent = ket;
+            el('kosong').hidden = baris.length > 0;
+            hal = 0;
+            tampil();
+        };
+    })();
+
+    // Tabel RFO: pilih bulan & PT, cari, batas baris per halaman, tampilkan semua
     (function() {
         let perHal = 10;
         const box = document.getElementById('gpRfo');
@@ -188,12 +280,16 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
             teks: tr.textContent.replace(/\s+/g, ' ').toLowerCase()
         }));
         const cari = box.querySelector('input');
+        const pt = el('pt');
+        const bulan = el('bulan');
         let hal = 0;
         let semua = false;
 
+        const terpilih = b => (!pt.value || b.tr.dataset.pt === pt.value) && (!bulan.value || b.tr.dataset.bulan === bulan.value);
+
         function tampil() {
             const kata = cari.value.trim().toLowerCase();
-            const cocok = baris.filter(b => b.teks.includes(kata));
+            const cocok = baris.filter(b => terpilih(b) && b.teks.includes(kata));
             const akhirHal = Math.max(Math.ceil(cocok.length / perHal) - 1, 0);
             hal = semua ? 0 : Math.min(hal, akhirHal);
             const dari = hal * perHal;
@@ -209,6 +305,18 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
             el('berikut').disabled = semua || hal >= akhirHal;
         }
 
+        // tabel & grafik penyebab mengikuti bulan & PT yang dipilih
+        function gantiPilihan() {
+            hal = 0;
+            tampil();
+            gpSebab(
+                baris.filter(terpilih).map(b => b.tr.querySelector('td:nth-child(3)').textContent.trim()),
+                bulan.selectedOptions[0].text + (pt.value ? ' · ' + pt.value : '')
+            );
+        }
+
+        bulan.addEventListener('change', gantiPilihan);
+        pt.addEventListener('change', gantiPilihan);
         cari.addEventListener('input', () => {
             hal = 0;
             tampil();
@@ -233,6 +341,6 @@ $persen = static fn (int $n) => $total ? $n / $total * 100 : 0;
             tampil();
         });
         el('batas').value = perHal; // browser bisa mengingat pilihan lama saat halaman dimuat ulang
-        tampil();
+        gantiPilihan();
     })();
 </script>

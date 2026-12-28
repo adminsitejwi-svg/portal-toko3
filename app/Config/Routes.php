@@ -83,11 +83,12 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('HakAkses/role/delete/(:num)', 'HakAkses::deleteRole/$1');
     $routes->post('HakAkses/akun/save', 'HakAkses::saveAkun');
 
-    // Terminal (Informasi > Terminal): alat jaringan & SSH ke perangkat — khusus Administrator, lihat app/Config/HakAkses.php
-    $routes->get('Terminal', 'Terminal::index');
-    $routes->post('Terminal/jalankan', 'Terminal::jalankan');
-    $routes->post('Terminal/ssh', 'Terminal::ssh');
-    $routes->post('Terminal/putus', 'Terminal::putus');
+    // Terminal (Informasi > Terminal): halaman dihilangkan 2026-12-28, alamatnya tidak bisa dibuka siapa pun.
+    // Untuk mengaktifkan lagi: buka komentar 4 baris ini dan pasang lagi menunya di partials/theme.php.
+    // $routes->get('Terminal', 'Terminal::index');
+    // $routes->post('Terminal/jalankan', 'Terminal::jalankan');
+    // $routes->post('Terminal/ssh', 'Terminal::ssh');
+    // $routes->post('Terminal/putus', 'Terminal::putus');
 
     // Request (Informasi > Request, di bawah Hak Akses) — form buatan Administrator, lihat database/d_request.sql
     // Request, Request/isi, Request/kirim, Request/file : semua akun (hanya request yang ditujukan ke akunnya)
