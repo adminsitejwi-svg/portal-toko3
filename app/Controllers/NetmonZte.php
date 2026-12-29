@@ -9,7 +9,7 @@ use App\Models\DeviceMonitoringModel;
 use App\Models\OltSshModel;
 use RuntimeException;
 
-// Halaman NetMon ZTE (menu NMS JWI Group > NetMon ZTE): ONU & Redaman OLT ZTE lewat SSH (CLI read-only).
+// Halaman NetMon ZTE (menu NMS JWI Group > NetMon ZTE): ONU & Redaman OLT ZTE lewat SSH. Semuanya hanya membaca, kecuali ontAktivasi() yang mendaftarkan ONT baru.
 // Dulu panel di Device Monitoring View; dipisah jadi halaman sendiri. Device OLT diambil dari
 // Device Monitoring (device_group OLT / vendor mengandung olt/zte), akun SSH di tabel d_olt_ssh.
 class NetmonZte extends BaseController
@@ -100,7 +100,7 @@ class NetmonZte extends BaseController
     }
 
     /** Login SSH ke OLT memakai akun tersimpan; lempar RuntimeException bila gagal. */
-    private function sshOlt(array $dv, array $akun): TerminalSsh
+    protected function sshOlt(array $dv, array $akun): TerminalSsh
     {
         return OltSync::login($dv, $akun);
     }
@@ -455,6 +455,179 @@ class NetmonZte extends BaseController
         }
         OltSync::simpanNama((int) $dv['id'], $data);
         return $this->response->setJSON(['ok' => true, 'data' => $data]);
+    }
+
+    /** Device OLT + akun SSH untuk Deteksi ONT; string = pesan gagal. */
+    private function siapOnt()
+    {
+        if (! $this->request->isAJAX()) {
+            return 'Permintaan tidak dikenali. Muat ulang halaman.';
+        }
+        $dv = $this->deviceOlt();
+        if (! $dv) {
+            return 'Device OLT tidak ditemukan.';
+        }
+        $akun = \Config\Database::connect()->tableExists('d_olt_ssh') ? (new OltSshModel())->untukDevice((int) $dv['id']) : null;
+
+        return $akun ? [$dv, $akun] : 'Akun SSH OLT belum diatur. Simpan akun SSH dulu.';
+    }
+
+    // Cari ONT yang tersambung tetapi belum didaftarkan (POST NetmonZte/ont-deteksi: id). Hanya membaca.
+    public function ontDeteksi()
+    {
+        $siap = $this->siapOnt();
+        if (is_string($siap)) {
+            return $this->jsonGagal($siap);
+        }
+
+        set_time_limit(90);
+        session()->close();
+        try {
+            $ssh = $this->sshOlt(...$siap);
+            [$uncfg, $profil] = $ssh->shellBanyak([OltGpon::cmdUncfg(), OltGpon::cmdProfil()], 60.0) + ['', ''];
+            $ssh->tutup();
+        } catch (\Throwable $e) {
+            return $this->jsonGagal($e->getMessage());
+        }
+
+        if (OltGpon::gagalBaca($uncfg)) {
+            return $this->jsonGagal('OLT tidak menjawab atau menolak perintah "' . OltGpon::cmdUncfg() . '". ' . mb_substr(trim($uncfg), 0, 300));
+        }
+
+        return $this->response->setJSON([
+            'ok'     => true,
+            'ont'    => OltGpon::parseUncfg($uncfg),
+            'profil' => OltGpon::parseProfil($profil),
+            'raw'    => $uncfg,
+        ]);
+    }
+
+    /**
+     * Aktivasi satu ONT (POST NetmonZte/ont-aktivasi: id, pon, sn, nama, profil, vlan, vlan_acs, onu, jalan).
+     * jalan kosong = hanya pratinjau perintah; jalan = 1 menulis ke OLT memakai nomor ONU dari pratinjau.
+     */
+    public function ontAktivasi()
+    {
+        $siap = $this->siapOnt();
+        if (is_string($siap)) {
+            return $this->jsonGagal($siap);
+        }
+        [$dv, $akun] = $siap;
+        $cfg   = config('NetmonZte');
+        $isi   = fn (string $k): string => trim((string) $this->request->getPost($k));
+        $jalan = $isi('jalan') === '1';
+        $d     = [
+            'pon'      => $isi('pon'),
+            'onu'      => (int) $isi('onu'),
+            'sn'       => strtoupper($isi('sn')),
+            'nama'     => $isi('nama'),
+            'profil'   => $isi('profil'),
+            'vlan'     => (int) $isi('vlan'),
+            'vlan_acs' => (int) $isi('vlan_acs'),
+        ];
+        if (! OltGpon::portValid($d['pon']) || ! OltGpon::snValid($d['sn'])) {
+            return $this->jsonGagal('PON atau SN tidak valid. Deteksi ulang.');
+        }
+        if (! OltGpon::pelangganValid($d['nama'])) {
+            return $this->jsonGagal('ID Pelanggan wajib diisi, maksimal 64 karakter, tanpa tanda tanya atau tanda kutip.');
+        }
+        if (! OltGpon::namaValid($d['profil'])) {
+            return $this->jsonGagal('Bandwidth wajib dipilih.');
+        }
+        foreach (['vlan', 'vlan_acs'] as $k) {
+            if ($d[$k] < 1 || $d[$k] > 4094) {
+                return $this->jsonGagal('VLAN harus angka 1 sampai 4094.');
+            }
+        }
+        if ($d['vlan'] === $d['vlan_acs']) {
+            return $this->jsonGagal('VLAN Internet dan VLAN ACS tidak boleh sama.');
+        }
+        if ($cfg->acsPassword === '' || preg_match('/\s/', $cfg->acsPassword)) {
+            return $this->jsonGagal('Password ACS belum diatur. Isi netmonzte.acsPassword di file .env.');
+        }
+
+        // satu aktivasi per OLT pada satu waktu, supaya dua orang tidak memakai nomor ONU yang sama
+        $kunci = fopen(WRITEPATH . 'cache/ont-aktivasi-' . (int) $dv['id'] . '.lock', 'c');
+        if (! $kunci || ! flock($kunci, LOCK_EX | LOCK_NB)) {
+            return $this->jsonGagal('Ada aktivasi lain yang sedang berjalan di OLT ini. Coba lagi sebentar.');
+        }
+
+        set_time_limit(180);
+        ignore_user_abort(true); // popup ditutup di tengah jalan: perintah tetap diselesaikan
+        session()->close();
+        try {
+            $ssh = $this->sshOlt($dv, $akun);
+            [$uncfg, $config, $state] = $ssh->shellBanyak([OltGpon::cmdUncfg(), OltGpon::cmdConfigPon($d['pon']), OltGpon::cmdStatePon($d['pon'])], 60.0) + ['', '', ''];
+
+            $baru = array_column(OltGpon::parseUncfg($uncfg), 'pon', 'sn');
+            if (($baru[$d['sn']] ?? null) !== $d['pon']) {
+                return $this->jsonGagal('ONT ' . $d['sn'] . ' tidak lagi terdeteksi sebagai ONT baru di PON ' . $d['pon'] . '. Deteksi ulang.');
+            }
+            if (OltGpon::gagalBaca($config) || OltGpon::gagalBaca($state)) {
+                return $this->jsonGagal('Daftar ONU di PON ' . $d['pon'] . ' gagal dibaca, jadi nomor ONU yang kosong tidak bisa dipastikan. Tidak ada yang diubah.');
+            }
+            $terdaftar = OltGpon::parseTerdaftar($config);
+            $terpakai  = array_values(array_unique(array_merge(array_keys($terdaftar), OltGpon::parseNomorState($state))));
+            sort($terpakai);
+            if (! $jalan) {
+                $d['onu'] = (int) OltGpon::nomorKosong($terpakai);
+            }
+            if ($d['onu'] < 1 || $d['onu'] > 128) {
+                return $this->jsonGagal('PON ' . $d['pon'] . ' sudah penuh (128 ONU).');
+            }
+            if (in_array($d['onu'], $terpakai, true)) {
+                return $this->jsonGagal('Nomor ONU ' . $d['onu'] . ' baru saja dipakai. Ulangi dari Deteksi ONT.');
+            }
+
+            $perintah = OltGpon::perintahAktivasi($d, $cfg);
+            $samar    = static fn (string $t): string => str_replace($cfg->acsPassword, '***', $t);
+
+            if (! $jalan) {
+                // cocokkan penulisan vport dengan ONU yang sudah ada di PON ini
+                $catatan = '';
+                if ($terpakai) {
+                    $vport = OltGpon::vport($d['pon'], $terpakai[0]);
+                    $cek   = $ssh->shellBanyak(['show running-config-interface ' . $vport], 20.0)[0] ?? '';
+                    if (OltGpon::ditolak($cek) || ! preg_match('/^\s*interface\s+' . preg_quote($vport, '/') . '\s*$/mi', $cek)) {
+                        $catatan = 'Penulisan "' . $vport . '" tidak bisa dicocokkan dengan ONU yang sudah ada. Periksa dulu baris "interface vport-..." di bawah.';
+                    }
+                }
+
+                return $this->response->setJSON([
+                    'ok' => true, 'onu' => $d['onu'], 'terpakai' => count($terpakai), 'catatan' => $catatan,
+                    'perintah' => array_map($samar, $perintah),
+                ]);
+            }
+
+            $hasil = $ssh->konfigurasi($perintah, [OltGpon::class, 'ditolak']);
+        } catch (\Throwable $e) {
+            log_message('error', 'Aktivasi ONT ' . $d['sn'] . ': ' . get_class($e) . ' ' . $e->getMessage());
+
+            return $this->jsonGagal($e->getMessage() . ($jalan ? ' Periksa ONU ' . $d['pon'] . ':' . $d['onu'] . ' di OLT, sebagian perintah mungkin sudah masuk.' : ''));
+        } finally {
+            if (isset($ssh)) {
+                $ssh->tutup();
+            }
+            flock($kunci, LOCK_UN);
+            fclose($kunci);
+        }
+
+        $onu   = $d['pon'] . ':' . $d['onu'];
+        $gagal = $hasil['gagal'];
+        helper('activity');
+        log_activity('create', 'd_olt_onu', $onu, ($gagal === null ? 'Aktivasi ONT ' : 'Aktivasi ONT TIDAK SELESAI ') . $d['sn'] . ' di ' . $onu . ' (' . $dv['hostname'] . '), pelanggan ' . $d['nama'] . ', ' . $d['profil'], null, $d);
+
+        if ($gagal !== null) {
+            // indeks 0 - 2 = sebelum / saat pendaftaran SN
+            return $this->response->setJSON([
+                'ok'    => false,
+                'pesan' => $gagal <= 2 ? 'OLT menolak pendaftaran. ONT belum didaftarkan.' : 'ONT sudah terdaftar sebagai ONU ' . $onu . ', tetapi pengaturannya belum lengkap. Lanjutkan sisa perintah di OLT.',
+                'jawab' => $samar($hasil['hasil'][$gagal]),
+                'sisa'  => $gagal <= 2 ? [] : array_map($samar, array_slice($perintah, $gagal)),
+            ]);
+        }
+
+        return $this->response->setJSON(['ok' => true, 'onu' => $onu, 'pesan' => 'ONT ' . $d['sn'] . ' berhasil diaktifkan sebagai ONU ' . $onu . '.']);
     }
 
 }

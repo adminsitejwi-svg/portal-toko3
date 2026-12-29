@@ -19,9 +19,15 @@ $ikonGrup = '<svg class="ip-ikon" viewBox="0 0 15 15" aria-hidden="true">'
     . '<path fill="#fff" stroke="currentColor" d="M.5 9.5h10v5H.5z"/>'
     . '<path fill="#b0607f" d="M2 11h3v2H2z"/><path fill="#8f8f8f" d="M7 11h2v2H7z"/></svg>';
 
-$daunDevice = static function (array $d) use ($groupBadge): string {
+// ikon device, digambar ulang dari public/d/icon sensor.jpg (kotak 15 x 8 piksel, satu titik merah & dua abu-abu)
+$ikonDevice = '<svg class="ip-ikon" viewBox="0 0 15 15" aria-hidden="true">'
+    . '<path fill="#fff" stroke="currentColor" d="M.5 4.5h14v7H.5z"/>'
+    . '<path fill="#f0bdd3" d="M2 6h4v4H2z"/><path fill="#e07ba3" d="M3 6h2v4H3zM2 7h4v2H2z"/><path fill="#b02c5e" d="M3 7h2v2H3z"/>'
+    . '<path fill="#c6c9cb" d="M7 6h5v4H7z"/><path fill="#6e7374" d="M7 7h1v2H7zM10 7h2v2h-2z"/></svg>';
+
+$daunDevice = static function (array $d) use ($ikonDevice): string {
     return '<a class="ip-item ip-leaf" role="button" tabindex="0" data-pilih="device" data-id="' . (int) $d['id'] . '" title="' . esc($d['hostname'] . ' - ' . $d['ip_address'], 'attr') . '">'
-        . '<i class="ti ' . $groupBadge((string) $d['device_group'])[1] . ' ip-status"></i><span>' . esc($d['hostname']) . '<small class="ip-leaf-desk">' . esc($d['ip_address']) . '</small></span></a>';
+        . $ikonDevice . '<span>' . esc($d['hostname']) . '<small class="ip-leaf-desk">' . esc($d['ip_address']) . '</small></span></a>';
 };
 $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $daunDevice, $ikonGrup): string {
     $html = '';
@@ -193,18 +199,6 @@ $cabang = static function (int $induk) use (&$cabang, $anakDari, $deviceDari, $d
 
     .ip-leaf {
         font-size: 12.5px;
-    }
-
-    .ip-leaf .ip-status {
-        color: var(--rf-muted);
-    }
-
-    .ip-leaf.is-up .ip-status {
-        color: #16a34a;
-    }
-
-    .ip-leaf.is-down .ip-status {
-        color: #dc2626;
     }
 
     .ip-item.is-aktif i,

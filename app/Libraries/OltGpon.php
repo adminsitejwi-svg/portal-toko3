@@ -219,4 +219,176 @@ class OltGpon
 
         return ['kelas' => 'bad', 'label' => 'Sangat lemah'];
     }
+
+    // ====== Deteksi & aktivasi ONT baru ======
+
+    /** ONT yang tersambung tetapi belum didaftarkan (seluruh OLT). */
+    public static function cmdUncfg(): string
+    {
+        return 'show pon onu uncfg';
+    }
+
+    /** ONU yang sudah terdaftar di satu PON beserta SN-nya. */
+    public static function cmdConfigPon(string $port): string
+    {
+        return 'show running-config-interface gpon_olt-' . $port;
+    }
+
+    public static function cmdStatePon(string $port): string
+    {
+        return 'show gpon onu state gpon_olt-' . $port;
+    }
+
+    /** Daftar profil bandwidth (tcont). */
+    public static function cmdProfil(): string
+    {
+        return 'show gpon profile tcont';
+    }
+
+    public static function vport(string $port, int $onu): string
+    {
+        return 'vport-' . $port . '.' . $onu . ':1';
+    }
+
+    /** OLT menolak perintah, mis. "%Error 20202: Invalid input ..." atau "%Code ...". */
+    public static function ditolak(string $teks): bool
+    {
+        return (bool) preg_match('/^\s*%(?!\s*info)/mi', $teks);
+    }
+
+    /** Hasil baca tidak bisa dipakai: kosong atau ditolak. "No related information" = memang tidak ada data. */
+    public static function gagalBaca(string $teks): bool
+    {
+        return trim($teks) === '' || (self::ditolak($teks) && stripos($teks, 'no related information') === false);
+    }
+
+    public static function snValid(string $sn): bool
+    {
+        return (bool) preg_match('/^[A-Z0-9]{4}[0-9A-F]{8}$/', $sn);
+    }
+
+    /**
+     * ID Pelanggan, mis. "20100172 KLA25-ODP01-ODC01A/1 No Port : 3" (format nama ONU yang sudah dipakai di OLT).
+     * Karakter bebas termasuk spasi, satu baris. Tanda ? dan kutip ditolak karena punya arti khusus di CLI OLT.
+     */
+    public static function pelangganValid(string $id): bool
+    {
+        return (bool) preg_match('/^[\x21-\x7E](?:[\x20-\x7E]{0,62}[\x21-\x7E])?$/D', $id) && strpbrk($id, '?"\'') === false;
+    }
+
+    /** Nama profil bandwidth: tanpa spasi & baris baru, supaya tidak bisa menyisipkan perintah lain. */
+    public static function namaValid(string $nama): bool
+    {
+        return (bool) preg_match('/^[A-Za-z0-9][A-Za-z0-9_.\-]{0,31}$/D', $nama);
+    }
+
+    /**
+     * @return list<array{pon: string, sn: string, tipe: string}>
+     */
+    public static function parseUncfg(string $teks): array
+    {
+        $hasil = [];
+        foreach (preg_split('/\r\n|\r|\n/', $teks) as $baris) {
+            if (! preg_match('#gpon[-_](?:olt|onu)[-_](\d{1,3}/\d{1,3}/\d{1,3})(?::\d+)?\s+(.+)$#i', $baris, $m)) {
+                continue;
+            }
+            $sn = $tipe = '';
+            foreach (preg_split('/\s+/', trim($m[2])) as $kata) {
+                if ($sn === '' && self::snValid(strtoupper($kata))) {
+                    $sn = strtoupper($kata);
+                } elseif ($tipe === '' && preg_match('/[A-Za-z]/', $kata) && ! preg_match('#^(n/a|unknown)$#i', $kata)) {
+                    $tipe = $kata;
+                }
+            }
+            if ($sn !== '') {
+                $hasil[$sn] = ['pon' => $m[1], 'sn' => $sn, 'tipe' => $tipe];
+            }
+        }
+
+        return array_values($hasil);
+    }
+
+    /**
+     * ONU terdaftar dari "show running-config-interface gpon_olt-...": baris "onu 61 type ALL-ONT sn HWTC...".
+     *
+     * @return array<int, string> nomor ONU => SN
+     */
+    public static function parseTerdaftar(string $teks): array
+    {
+        preg_match_all('/^\s*onu\s+(\d{1,3})\s+type\s+\S+(?:\s+sn\s+(\S+))?/mi', $teks, $m, PREG_SET_ORDER);
+        $hasil = [];
+        foreach ($m as $r) {
+            $hasil[(int) $r[1]] = strtoupper($r[2] ?? '');
+        }
+
+        return $hasil;
+    }
+
+    /** @return list<int> nomor ONU dari "show gpon onu state gpon_olt-..." */
+    public static function parseNomorState(string $teks): array
+    {
+        preg_match_all('#^\s*(?:gpon[-_]onu[-_])?\d{1,3}/\d{1,3}/\d{1,3}:(\d{1,3})\s#mi', $teks, $m);
+
+        return array_map('intval', $m[1]);
+    }
+
+    /** @return list<string> nama profil, urut natural (10M, 20M, 100M) */
+    public static function parseProfil(string $teks): array
+    {
+        preg_match_all('/^\s*profile\s*name\s*:\s*(\S+)/mi', $teks, $m);
+        $nama = array_values(array_unique(array_filter($m[1], [self::class, 'namaValid'])));
+        natcasesort($nama);
+
+        return array_values($nama);
+    }
+
+    /** Nomor ONU kosong terkecil (1 - 128), null bila PON penuh. */
+    public static function nomorKosong(array $terpakai): ?int
+    {
+        for ($n = 1; $n <= 128; $n++) {
+            if (! in_array($n, $terpakai, true)) {
+                return $n;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Perintah aktivasi satu ONT, urutannya mengikuti catatan aktivasi NOC. Semua isian sudah divalidasi pemanggil.
+     *
+     * @param array{pon: string, onu: int, sn: string, nama: string, profil: string, vlan: int, vlan_acs: int} $d
+     *
+     * @return list<string>
+     */
+    public static function perintahAktivasi(array $d, \Config\NetmonZte $cfg): array
+    {
+        $onu = 'gpon_onu-' . $d['pon'] . ':' . $d['onu'];
+
+        return [
+            'configure terminal',
+            'interface gpon_olt-' . $d['pon'],
+            'onu ' . $d['onu'] . ' type ' . $cfg->tipeOnt . ' sn ' . $d['sn'],
+            'exit',
+            'interface ' . $onu,
+            'name ' . $d['nama'],
+            'tcont 1 name INTERNET profile ' . $d['profil'],
+            'tcont 1 gap mode0',
+            'gemport 1 name INTERNET tcont 1',
+            'exit',
+            'pon-onu-mng ' . $onu,
+            'service INTERNET gemport 1 vlan ' . $d['vlan'],
+            'service ACS gemport 1 vlan ' . $d['vlan_acs'],
+            'tr069-mgmt 1 state unlock acs ' . $cfg->acsUrl . ' validate basic username ' . $cfg->acsUser . ' password ' . $cfg->acsPassword,
+            'exit',
+            'interface ' . self::vport($d['pon'], $d['onu']),
+            'service-port 1 user-vlan ' . $d['vlan'] . ' vlan ' . $d['vlan'],
+            'service-port 2 user-vlan ' . $d['vlan_acs'] . ' vlan ' . $d['vlan_acs'],
+            'service-port 1 description INTERNET',
+            'service-port 2 description ACS',
+            'qos traffic-policy ' . $d['profil'] . ' direction egress',
+            'qos traffic-policy ' . $d['profil'] . ' direction ingress',
+            'end',
+        ];
+    }
 }

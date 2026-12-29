@@ -163,6 +163,50 @@ class TerminalSsh
         return $hasil;
     }
 
+    /**
+     * Jalankan perintah konfigurasi berurutan dan BERHENTI di perintah pertama yang ditolak perangkat.
+     * Prompt boleh berubah mengikuti mode, mis. olt03# -> olt03(config)# -> olt03(config-if-gpon_olt-1/1/2)#.
+     *
+     * @param list<string>            $perintah
+     * @param callable(string): bool  $ditolak  menilai jawaban satu perintah
+     *
+     * @return array{gagal: int|null, hasil: list<string>} gagal = indeks perintah yang ditolak
+     */
+    public function konfigurasi(array $perintah, callable $ditolak, float $batasDetik = 90.0): array
+    {
+        $batas = microtime(true) + $batasDetik;
+        $this->shellBanyak([], 20.0); // kenali prompt & matikan paging
+        if ($this->promptShell === null || ! str_ends_with($this->promptShell, '#')) {
+            throw new RuntimeException('Akun SSH ini tidak masuk ke mode konfigurasi OLT (prompt harus berakhir dengan #). Tidak ada yang diubah.');
+        }
+        $pola  = '/(?:^|[\r\n])' . preg_quote(substr($this->promptShell, 0, -1), '/') . '(?:\([^()\r\n]*\))?#\s*$/';
+        $hasil = [];
+        $gagal = null;
+        foreach ($perintah as $i => $cmd) {
+            $this->ssh->write($cmd . "\r");
+            $layar = '';
+            do {
+                $this->ssh->setTimeout(max(1.0, min(15.0, $batas - microtime(true))));
+                $data = $this->ssh->read($pola, SSH2::READ_REGEX);
+                $layar .= is_string($data) ? $data : '';
+                $siap = (bool) preg_match($pola, TerminalAlat::utf8($layar));
+            } while (! $siap && is_string($data) && $data !== '' && ! $this->ssh->isTimeout() && microtime(true) < $batas);
+
+            $hasil[$i] = rtrim(TerminalAlat::utf8($layar));
+            if (! $siap || $ditolak($hasil[$i])) {
+                $gagal = $i;
+                if ($siap) {
+                    $this->ssh->write("end\r");
+                    $this->ssh->setTimeout(3.0);
+                    $this->ssh->read($pola, SSH2::READ_REGEX);
+                }
+                break;
+            }
+        }
+
+        return ['gagal' => $gagal, 'hasil' => $hasil];
+    }
+
     /** Baca sampai $prompt muncul di akhir layar (cepat); tanpa prompt dikenal, sampai diam $diam detik. */
     private function bacaSampaiPrompt(?string $prompt, float $diam, float $batas): string
     {

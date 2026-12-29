@@ -146,6 +146,7 @@ if (! function_exists('activity_label_action')) {
                 'md_link_gdoc_subjudul' => 'Link GDOC - Sub Judul',
                 'd_link_gdoc'           => 'Link GDOC - Link',
                 'd_akses_perangkat'    => 'Akses Perangkat',
+                'd_akses_kolom'        => 'Akses Perangkat - Kolom',
                 'd_topologi'           => 'Data Topologi',
                 'd_wiki'               => 'Wiki NOC',
                 'md_vlan'              => 'Data VLAN',

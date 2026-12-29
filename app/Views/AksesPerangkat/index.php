@@ -1,7 +1,7 @@
 <?= view('RequestForm/_atas', ['judulHalaman' => 'Akses Perangkat']) ?>
 <?php if (! $siap) : ?>
     <div class="p-6"><div class="card"><div class="card-body">
-        <h1 class="text-lg font-bold mb-2">Tabel Akses Perangkat belum ada di database</h1>
+        <h1 class="text-lg font-bold mb-2">Tabel Akses Perangkat belum lengkap di database</h1>
         <p>Jalankan file <code>database/d_akses_perangkat.sql</code> di database ini, lalu buka halaman ini lagi.</p>
     </div></div></div>
 <?php else :
@@ -27,6 +27,10 @@
         <div class="card ap-buku">
             <div class="ap-atas">
                 <span class="ap-sel" id="apSel" aria-hidden="true">A1</span>
+                <div class="ap-tambah">
+                    <button type="button" id="apBarisBaru"><i class="ti ti-plus"></i> Tambah Baris</button>
+                    <button type="button" id="apKolomBaru"><i class="ti ti-plus"></i> Tambah Kolom</button>
+                </div>
                 <label class="ap-cari"><i class="ti ti-search"></i><input type="text" id="apCari" placeholder="Cari di sheet ini" aria-label="Cari di sheet ini" autocomplete="off"></label>
             </div>
             <div class="ap-gulir"><table class="ap-tabel" id="apTabel"></table></div>
@@ -37,7 +41,7 @@
         </div>
     </div>
     <script>
-        window.AKSES = <?= json_encode(['url' => site_url('AksesPerangkat'), 'kolom' => $kolom, 'data' => $data], $jsonAman) ?>;
+        window.AKSES = <?= json_encode(['url' => site_url('AksesPerangkat'), 'kolom' => $kolom, 'tambahan' => $tambahan, 'data' => $data], $jsonAman) ?>;
     </script>
     <script src="<?= base_url('assets/theme/aksesperangkat.js') ?>?v=<?= $ver('aksesperangkat.js') ?>"></script>
 <?php endif; ?>

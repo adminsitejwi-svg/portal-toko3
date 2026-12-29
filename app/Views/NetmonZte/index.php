@@ -514,6 +514,23 @@
                 font-size: 13px;
             }
 
+            /* popup Deteksi & aktivasi ONT */
+            .ont-gulir { overflow-x:auto }
+            .ont-tabel { width:100%;border-collapse:collapse;font-size:14px;text-align:left }
+            .ont-tabel th,.ont-tabel td { padding:10px 12px;border-bottom:1px solid var(--rf-border,#e3e8ee);white-space:nowrap }
+            .ont-form { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;text-align:left }
+            .ont-isian[for="ontNama"],.ont-isian[for="ontProfil"] { grid-column:1/-1 }
+            .ont-isian span { display:block;margin-bottom:6px;font-size:13px;font-weight:600 }
+            .ont-isian input,.ont-isian select { width:100%;padding:10px 12px;border:1px solid var(--rf-border,#cbd5e1);border-radius:10px;background:var(--rf-card,#fff);color:var(--rf-head,#1e293b);font-size:14px }
+            .ont-isian input:focus,.ont-isian select:focus { outline:2px solid #2f6bff;outline-offset:-1px }
+            .ont-isian input[readonly] { opacity:.7;cursor:default }
+            .ont-ket { margin:14px 0 6px;font-size:13px;font-weight:600;text-align:left }
+            .ont-catatan { margin-top:12px;padding:10px 12px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:13px;text-align:left }
+            .ont-pre,.ont-raw pre { max-height:260px;overflow:auto;padding:12px;border-radius:10px;background:#0f172a;color:#e2e8f0;font:12.5px/1.6 ui-monospace,Consolas,monospace;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere }
+            .ont-raw { margin-top:14px;font-size:13px;text-align:left }
+            .ont-raw summary { margin-bottom:8px;cursor:pointer }
+            @media (max-width:560px) { .ont-form { grid-template-columns:1fr } }
+
             .nz-pilih { display:flex;flex-wrap:wrap;align-items:center;gap:10px }
             .nz-pilih select { padding:9px 12px;border:1px solid var(--rf-border,#e3e8ee);border-radius:10px;background:var(--rf-card,#fff);color:var(--rf-head,#1e293b);font-size:14px;min-width:260px }
         </style>
@@ -599,6 +616,7 @@
                             </select>
                         </label>
                         <button type="button" id="btnOnu" onclick="muatOnu()" title="Baca ulang langsung dari OLT sekarang (tanpa menunggu sinkron otomatis)" class="rfo-btn rfo-btn-green"><i class="ti ti-refresh"></i> Refresh dari OLT</button>
+                        <button type="button" id="btnDeteksiOnt" onclick="deteksiOnt()" class="rfo-btn rfo-btn-blue"><i class="ti ti-radar-2"></i> Deteksi ONT</button>
                         <!-- muat ulang otomatis selama halaman terbuka (pilihan disimpan di browser) -->
                         <div class="onu-auto" title="Muat ulang tabel ONU otomatis. Filter, pencarian & halaman tabel tetap.">
                             <i class="ti ti-refresh-dot"></i>
@@ -789,6 +807,107 @@
                     adaAkun: <?= $oltAkun ? 'true' : 'false' ?>
                 };
                 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+                // ====== Deteksi & aktivasi ONT baru ======
+                // Alur popup: deteksi -> daftar ONT -> form -> pratinjau perintah -> aktifkan
+                const ONT = {
+                    urlDeteksi: "<?= site_url('NetmonZte/ont-deteksi') ?>",
+                    urlAktivasi: "<?= site_url('NetmonZte/ont-aktivasi') ?>",
+                    vlan: <?= (int) $cfg->vlanInternet ?>,
+                    vlanAcs: <?= (int) $cfg->vlanAcs ?>,
+                    daftar: [], profil: []
+                };
+                const ontKirim = (url, isi) => fetch(url, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({ id:ONU.id, ...isi }) })
+                    .then(jsonNz).catch(() => ({ ok:false, pesan:'Permintaan gagal, coba lagi.' }));
+                const ontTunggu = (judul, teks) => Swal.fire({ title:judul, text:teks, allowOutsideClick:false, allowEscapeKey:false, showConfirmButton:false, didOpen:() => Swal.showLoading() });
+
+                async function deteksiOnt() {
+                    if (!ONU.adaAkun) return void Swal.fire({ icon:'warning', title:'Akun SSH Belum Diatur', text:'Simpan akun SSH OLT dulu, lalu coba lagi.', confirmButtonColor:'#2f6bff' });
+                    ontTunggu('Mendeteksi ONT', 'Mencari ONT baru di OLT...');
+                    const res = await ontKirim(ONT.urlDeteksi, {});
+                    if (!res.ok) return void Swal.fire({ icon:'error', title:'Gagal', text:res.pesan, confirmButtonColor:'#2f6bff' });
+                    ONT.daftar = res.ont;
+                    ONT.profil = res.profil;
+                    ontDaftar(res.raw);
+                }
+
+                async function ontDaftar(raw) {
+                    const ada = ONT.daftar.length;
+                    let html = ada
+                        ? '<div class="ont-gulir"><table class="ont-tabel"><thead><tr><th>No</th><th>PON</th><th>Serial Number</th><th>Tipe</th><th>Aksi</th></tr></thead><tbody>'
+                            + ONT.daftar.map((o, i) => '<tr><td>'+(i + 1)+'</td><td>'+esc(o.pon)+'</td><td><b>'+esc(o.sn)+'</b></td><td>'+esc(o.tipe || '-')+'</td>'
+                                + '<td><button type="button" class="onu-btn-detail" data-ont="'+i+'"><i class="ti ti-plug-connected"></i> Aktivasi</button></td></tr>').join('')
+                            + '</tbody></table></div>'
+                        : '<p>Tidak ada ONT yang menunggu aktivasi di OLT ini.</p>';
+                    if (raw) html += '<details class="ont-raw"><summary>Output mentah dari OLT</summary><pre>'+esc(raw)+'</pre></details>';
+                    const y = await Swal.fire({
+                        icon: ada ? undefined : 'info', title: ada ? ada+' ONT baru terdeteksi' : 'Tidak Ada ONT Baru', html, width:760,
+                        showCancelButton:true, confirmButtonText:'Deteksi Ulang', cancelButtonText:'Tutup', reverseButtons:true, confirmButtonColor:'#2f6bff', cancelButtonColor:'#6b7280',
+                        didOpen: el => el.querySelectorAll('[data-ont]').forEach(b => b.addEventListener('click', () => ontForm({ ...ONT.daftar[b.dataset.ont], vlan:ONT.vlan, vlan_acs:ONT.vlanAcs })))
+                    });
+                    if (y.isConfirmed) deteksiOnt();
+                }
+
+                async function ontForm(d) {
+                    const isian = (id, label, isi) => '<label class="ont-isian" for="'+id+'"><span>'+label+'</span>'+isi+'</label>';
+                    const teks = (id, nilai, lain) => '<input id="'+id+'" value="'+esc(nilai)+'" autocomplete="off" '+(lain || '')+'>';
+                    const bandwidth = ONT.profil.length
+                        ? '<select id="ontProfil"><option value="">Pilih bandwidth</option>'+ONT.profil.map(p => '<option'+(p === d.profil ? ' selected' : '')+'>'+esc(p)+'</option>').join('')+'</select>'
+                        : teks('ontProfil', d.profil, 'maxlength="32"');
+                    const y = await Swal.fire({
+                        title:'Aktivasi ONT', width:620,
+                        html:'<div class="ont-form">'
+                            + isian('ontPon', 'PON', teks('ontPon', d.pon, 'readonly'))
+                            + isian('ontSn', 'Serial Number', teks('ontSn', d.sn, 'readonly'))
+                            + isian('ontNama', 'ID Pelanggan', teks('ontNama', d.nama, 'maxlength="64" placeholder="20100172 KLA25-ODP01-ODC01A/1 No Port : 3"'))
+                            + isian('ontProfil', ONT.profil.length ? 'Bandwidth' : 'Bandwidth (nama profil di OLT)', bandwidth)
+                            + isian('ontVlan', 'VLAN Internet', teks('ontVlan', d.vlan, 'inputmode="numeric" maxlength="4"'))
+                            + isian('ontVlanAcs', 'VLAN ACS', teks('ontVlanAcs', d.vlan_acs, 'inputmode="numeric" maxlength="4"'))
+                            + '</div>',
+                        showCancelButton:true, confirmButtonText:'Lanjut', cancelButtonText:'Kembali', reverseButtons:true, confirmButtonColor:'#2f6bff', cancelButtonColor:'#6b7280',
+                        focusConfirm:false, showLoaderOnConfirm:true, allowOutsideClick:false,
+                        didOpen: () => {
+                            document.getElementById('ontNama').focus();
+                            document.querySelector('.ont-form').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); Swal.clickConfirm(); } });
+                        },
+                        preConfirm: async () => {
+                            const v = id => document.getElementById(id).value.trim();
+                            const isi = { pon:d.pon, sn:d.sn, nama:v('ontNama'), profil:v('ontProfil'), vlan:v('ontVlan'), vlan_acs:v('ontVlanAcs') };
+                            const res = await ontKirim(ONT.urlAktivasi, isi);
+                            if (!res.ok) { Swal.showValidationMessage(esc(res.pesan)); return false; }
+                            return { isi, res };
+                        }
+                    });
+                    if (y.isConfirmed) ontPratinjau({ ...d, ...y.value.isi }, y.value.res);
+                    else if (y.dismiss === Swal.DismissReason.cancel) ontDaftar();
+                }
+
+                async function ontPratinjau(d, r) {
+                    const y = await Swal.fire({
+                        title:'Periksa Sebelum Diaktifkan', width:760,
+                        html:'<div class="ont-gulir"><table class="ont-tabel"><tbody>'
+                            + [['ONU', d.pon+':'+r.onu+' ('+r.terpakai+' ONU sudah terdaftar di PON ini)'], ['Serial Number', d.sn], ['ID Pelanggan', d.nama], ['Bandwidth', d.profil], ['VLAN Internet / ACS', d.vlan+' / '+d.vlan_acs]]
+                                .map(([k, v]) => '<tr><td>'+k+'</td><td><b>'+esc(v)+'</b></td></tr>').join('')
+                            + '</tbody></table></div>'
+                            + (r.catatan ? '<p class="ont-catatan"><i class="ti ti-alert-triangle"></i> '+esc(r.catatan)+'</p>' : '')
+                            + '<p class="ont-ket">Perintah yang akan dikirim ke OLT:</p><pre class="ont-pre">'+esc(r.perintah.join('\n'))+'</pre>',
+                        showCancelButton:true, confirmButtonText:'Aktifkan', cancelButtonText:'Kembali', reverseButtons:true, focusCancel:true, confirmButtonColor:'#059669', cancelButtonColor:'#6b7280', allowOutsideClick:false
+                    });
+                    if (y.dismiss === Swal.DismissReason.cancel) return void ontForm(d);
+                    if (!y.isConfirmed) return;
+                    ontTunggu('Mengaktifkan ONT', 'Mengirim perintah ke OLT. Jangan tutup halaman ini.');
+                    const { pon, sn, nama, profil, vlan, vlan_acs } = d;
+                    const res = await ontKirim(ONT.urlAktivasi, { pon, sn, nama, profil, vlan, vlan_acs, onu:r.onu, jalan:1 });
+                    if (!res.ok) {
+                        return void Swal.fire({ icon:'error', title:'Aktivasi Belum Berhasil', width:760, confirmButtonColor:'#2f6bff',
+                            html:'<p>'+esc(res.pesan)+'</p>'
+                                + (res.jawab ? '<p class="ont-ket">Jawaban OLT:</p><pre class="ont-pre">'+esc(res.jawab)+'</pre>' : '')
+                                + ((res.sisa || []).length ? '<p class="ont-ket">Perintah yang belum masuk:</p><pre class="ont-pre">'+esc(res.sisa.join('\n'))+'</pre>' : '') });
+                    }
+                    ONT.daftar = ONT.daftar.filter(o => o.sn !== d.sn);
+                    await Swal.fire({ icon:'success', title:'Berhasil', text:res.pesan, confirmButtonColor:'#2f6bff' });
+                    if (document.getElementById('ponPort').value === d.pon) muatOnu();
+                }
 
                 function toggleAkun() { document.getElementById('akunForm').classList.toggle('hidden'); }
 

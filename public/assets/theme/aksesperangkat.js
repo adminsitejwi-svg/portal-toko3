@@ -3,6 +3,11 @@
     const SHEET = { router: 'Akses Router', cloud: 'Akses Cloud', switch: 'Akses Switch' };
     const NAMA = { ip: 'IP', username: 'Username', password: 'Password', port: 'Port', port_telnet: 'Telnet', keterangan: 'Keterangan' };
     const LEBAR = { ip: 190, username: 190, password: 210, port: 100, port_telnet: 100, keterangan: 280 };
+    const LEBAR_BUATAN = 180;
+    // kolom buatan pengguna: kuncinya k<id>, selalu di kanan Keterangan
+    Object.values(AKSES.tambahan).forEach(t => Object.assign(NAMA, t));
+    const buatan = k => /^k\d+$/.test(k);
+    const lebarKolom = k => LEBAR[k] ?? LEBAR_BUATAN;
     const MIN_BARIS = 25;
     const KOSONG_AKHIR = 5; // selalu ada baris kosong di bawah data
 
@@ -59,10 +64,10 @@
 
     function kepala() {
         const col = el('colgroup');
-        [46, ...kolom().map(k => LEBAR[k]), 62, 62].forEach((w, i, a) => {
+        [46, ...kolom().map(lebarKolom), 62, 62].forEach((w, i) => {
             const c = el('col');
             c.style.width = w + 'px';
-            if (i === a.length - 3) c.style.width = 'auto'; // Keterangan mengisi sisa lebar
+            if (kolom()[i - 1] === 'keterangan') c.style.width = 'auto'; // Keterangan mengisi sisa lebar
             col.append(c);
         });
         const h = el('thead');
@@ -83,6 +88,10 @@
             } else if (!anak) {
                 const t = el('th', '', NAMA[k]);
                 t.rowSpan = 2;
+                if (buatan(k)) {
+                    t.className = 'ap-buatan';
+                    t.append(aksiKolom(k));
+                }
                 j1.append(t);
             }
             if (anak) j2.append(el('th', '', grup === 'Port' ? 'SSH' : NAMA[k]));
@@ -95,6 +104,20 @@
         });
         h.append(huruf, j1, j2);
         return [col, h];
+    }
+
+    function aksiKolom(k) {
+        const w = el('span', 'ap-kolom-aksi');
+        [['ti-pencil', 'Ubah nama kolom', bukaKolom], ['ti-trash', 'Hapus kolom', hapusKolom]].forEach(([ikon, teks, aksi]) => {
+            const t = el('button');
+            t.type = 'button';
+            t.title = teks;
+            t.setAttribute('aria-label', teks + ': ' + NAMA[k]);
+            t.append(el('i', 'ti ' + ikon));
+            t.addEventListener('click', () => aksi(k));
+            w.append(t);
+        });
+        return w;
     }
 
     function hias(td, b, k) {
@@ -153,7 +176,7 @@
             tr.append(td);
             badan.append(tr);
         }
-        const lebar = 46 + 124 + kolom().reduce((j, k) => j + LEBAR[k], 0);
+        const lebar = 46 + 124 + kolom().reduce((j, k) => j + lebarKolom(k), 0);
         tabel.style.minWidth = lebar + 'px';
         tabel.classList.toggle('is-lihat', lihat[aktif]);
         tabel.replaceChildren(...kepala(), badan);
@@ -441,6 +464,71 @@
         lengkapi(s);
         gambar();
     });
+
+    // ====== TAMBAH BARIS & KOLOM ======
+    $('apBarisBaru').addEventListener('click', () => {
+        buku[aktif].push(barisBaru());
+        cari.value = '';
+        gambar();
+        fokus(tabel.tBodies[0].lastChild, 1);
+    });
+
+    // k kosong = kolom baru, selain itu ganti nama kolom k
+    async function bukaKolom(k) {
+        const s = aktif;
+        const y = await Swal.fire({
+            title: k ? 'Ubah nama kolom' : 'Tambah Kolom',
+            input: 'text',
+            inputLabel: 'Nama kolom',
+            inputValue: k ? NAMA[k] : '',
+            inputAttributes: { maxlength: 50, autocomplete: 'off' },
+            showCancelButton: true,
+            reverseButtons: true,
+            confirmButtonColor: '#185a82',
+            cancelButtonColor: '#6b7280',
+            confirmButtonText: 'Simpan',
+            cancelButtonText: 'Batal',
+            showLoaderOnConfirm: true,
+            allowOutsideClick: () => !Swal.isLoading(),
+            didOpen: () => Swal.getInput().select(),
+            preConfirm: async nama => {
+                const r = await kirim('kolom', { jenis: s, id: k ? Number(k.slice(1)) : 0, nama });
+                if (r.ok) return r;
+                Swal.showValidationMessage(el('span', '', r.pesan).innerHTML); // nama kolom di pesan bisa berisi tanda <
+                return false;
+            },
+        });
+        if (!y.isConfirmed) return;
+        const r = y.value;
+        NAMA[r.kunci] = r.nama;
+        if (!AKSES.kolom[s].includes(r.kunci)) AKSES.kolom[s].push(r.kunci);
+        gambar();
+        const h = tabel.tHead.rows[0].cells[kolom().indexOf(r.kunci) + 1];
+        if (h) h.scrollIntoView({ block: 'nearest', inline: 'center' });
+        berhasil(r.pesan);
+    }
+    $('apKolomBaru').addEventListener('click', () => bukaKolom());
+
+    async function hapusKolom(k) {
+        const s = aktif;
+        const y = await Swal.fire({
+            titleText: 'Hapus Kolom ' + NAMA[k] + '?',
+            text: 'Kolom "' + NAMA[k] + '" beserta isinya di semua baris akan dihapus dan tidak dapat dikembalikan.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#6b7280',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal',
+        });
+        if (!y.isConfirmed) return;
+        const r = await kirim('kolom/hapus', { id: Number(k.slice(1)) });
+        if (!r.ok) return void gagal('Tidak Bisa Diproses', r.pesan);
+        AKSES.kolom[s] = AKSES.kolom[s].filter(x => x !== k);
+        buku[s].forEach(b => [b.v, b.asli, b.salah].forEach(o => { delete o[k]; }));
+        gambar();
+        berhasil(r.pesan);
+    }
 
     window.addEventListener('beforeunload', e => {
         if (Object.keys(SHEET).some(s => barisUbah(s).length)) e.preventDefault();

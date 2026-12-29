@@ -283,6 +283,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('AksesPerangkat/simpan', 'AksesPerangkat::simpan');
     $routes->post('AksesPerangkat/hapus', 'AksesPerangkat::hapus');
     $routes->post('AksesPerangkat/password', 'AksesPerangkat::password');
+    $routes->post('AksesPerangkat/kolom', 'AksesPerangkat::simpanKolom');
+    $routes->post('AksesPerangkat/kolom/hapus', 'AksesPerangkat::hapusKolom');
 
     $routes->get('InventoryKantor', 'InventoryKantor::index');
     $routes->get('InventoryKantor/create', 'InventoryKantor::create');
@@ -429,6 +431,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('NetmonZte/onu-detail', 'NetmonZte::onuDetail');
     $routes->post('NetmonZte/onu-nama', 'NetmonZte::onuNama');
     $routes->post('NetmonZte/onu-ports', 'NetmonZte::onuPorts');
+    $routes->post('NetmonZte/ont-deteksi', 'NetmonZte::ontDeteksi'); // ONT baru yang belum didaftarkan
+    $routes->post('NetmonZte/ont-aktivasi', 'NetmonZte::ontAktivasi'); // pratinjau, atau jalan=1 menulis ke OLT
     $routes->post('NetmonZte/onu-riwayat', 'NetmonZte::onuRiwayat'); // riwayat Rx dari sinkron cron (php spark netmonzte:sync)
     $routes->post('NetmonZte/onu-live', 'NetmonZte::onuLive'); // grafik 5 Menit: Rx satu ONU dibaca langsung tiap +-2 detik
 

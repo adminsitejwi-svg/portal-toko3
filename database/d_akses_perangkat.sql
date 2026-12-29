@@ -15,3 +15,17 @@ CREATE TABLE IF NOT EXISTS `d_akses_perangkat` (
   PRIMARY KEY (`id`),
   KEY `idx_akses_jenis` (`jenis`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tambah Kolom (2026-12-28): kolom buatan pengguna per sheet. File ini aman dijalankan ulang di database yang tabelnya sudah ada.
+-- tambahan : isi kolom buatan, JSON {"k<id kolom>": "isi"}
+ALTER TABLE `d_akses_perangkat` ADD COLUMN IF NOT EXISTS `tambahan` text DEFAULT NULL AFTER `keterangan`;
+
+CREATE TABLE IF NOT EXISTS `d_akses_kolom` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `jenis` enum('router','cloud','switch') NOT NULL,
+  `nama` varchar(50) NOT NULL,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_akses_kolom` (`jenis`, `nama`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -12,7 +12,7 @@ class AksesPerangkatModel extends BaseModel
     protected $table         = 'd_akses_perangkat';
     protected $primaryKey    = 'id';
     protected $returnType    = 'array';
-    protected $allowedFields = ['jenis', 'ip', 'username', 'password', 'port', 'port_telnet', 'keterangan'];
+    protected $allowedFields = ['jenis', 'ip', 'username', 'password', 'port', 'port_telnet', 'keterangan', 'tambahan'];
 
     protected $useTimestamps = true;
     protected $createdField  = 'created_at';
@@ -27,12 +27,22 @@ class AksesPerangkatModel extends BaseModel
 
     public static function siap(): bool
     {
-        return \Config\Database::connect()->tableExists('d_akses_perangkat');
+        $db = \Config\Database::connect();
+
+        return $db->tableExists('d_akses_perangkat') && $db->tableExists('d_akses_kolom') && $db->fieldExists('tambahan', 'd_akses_perangkat');
     }
 
     public static function enkripsi(string $plain): string
     {
         return base64_encode(service('encrypter')->encrypt($plain));
+    }
+
+    /** Isi kolom buatan satu baris: ['k3' => 'isi'] */
+    public static function tambahan(?string $json): array
+    {
+        $isi = json_decode((string) $json, true);
+
+        return is_array($isi) ? $isi : [];
     }
 
     /** null = tidak bisa dibuka (encryption.key di .env berbeda dengan saat disimpan) */

@@ -29,4 +29,18 @@ class NetmonZte extends BaseConfig
 
     /** Riwayat Rx power (grafik Detail ONU) disimpan berapa hari. */
     public int $simpanRiwayatHari = 30;
+
+    // ====== Deteksi & aktivasi ONT ======
+
+    /** Tipe ONU yang dipakai saat mendaftarkan ONT (onu <no> type <tipe> sn <sn>). */
+    public string $tipeOnt = 'ALL-ONT';
+
+    /** Isian awal VLAN di form aktivasi. */
+    public int $vlanInternet = 2;
+    public int $vlanAcs = 30;
+
+    /** ACS (TR-069) yang dipasang ke ONT. Password di .env: netmonzte.acsPassword */
+    public string $acsUrl = 'http://10.10.2.14:9909/v1/acs';
+    public string $acsUser = 'cpe';
+    public string $acsPassword = '';
 }
