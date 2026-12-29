@@ -11,7 +11,7 @@ use Config\Database;
 
 /**
  * API hanya-baca untuk Management NOC, yang mengambil Data Rak DC, Data Center & Interkoneksi, Device Monitoring, NetMon ZTE,
- * dan Data Topologi secara berkala. Tanpa login, jadi setiap permintaan harus membawa header X-Sinkron-Kunci yang sama dengan
+ * Data Topologi, dan Link GDOC secara berkala. Tanpa login, jadi setiap permintaan harus membawa header X-Sinkron-Kunci yang sama dengan
  * sinkron.kunci di .env (minimal 32 karakter). Kunci kosong = API mati (404).
  *
  * Community SNMP dan akun SSH OLT tidak pernah dikirim.
@@ -62,6 +62,7 @@ class SinkronApi extends Controller
             'riwayat'         => $this->riwayat(),
             'rekap'           => $this->rekap(),
             'topologi'        => $this->topologi((int) $id),
+            'link-gdoc'       => $this->linkGdoc(),
             'topologi-gambar' => $this->gambar((int) $id),
             'interkoneksi-dokumen' => $this->dokumen((int) $id),
             'trafik-detik'    => $this->trafikDetik((int) $id),
@@ -145,6 +146,26 @@ class SinkronApi extends Controller
         )->getResultArray();
 
         return $this->kirim($this->bungkus($kolom, $baris) + ['lanjut' => count($baris) === self::BATAS]);
+    }
+
+    /** Link GDOC semua akun beserta nama pemiliknya. Management NOC hanya menampilkan data pribadi ke Administrator. */
+    private function linkGdoc(): ResponseInterface
+    {
+        $hasil = [];
+        foreach (['judul' => 'md_link_gdoc_judul', 'subjudul' => 'md_link_gdoc_subjudul', 'link' => 'd_link_gdoc'] as $nama => $tabel) {
+            $kolom        = $this->kolom($tabel);
+            $hasil[$nama] = $this->bungkus($kolom, $kolom ? db_connect()->table($tabel)->orderBy('id')->get()->getResultArray() : []);
+        }
+        if ($hasil['judul']['kolom']) {
+            $akun  = array_column(db_connect()->table('login')->select('id, username')->get()->getResultArray(), 'username', 'id');
+            $letak = array_search('user_id', $hasil['judul']['kolom'], true);
+            $hasil['judul']['kolom'][] = 'pemilik';
+            foreach ($hasil['judul']['baris'] as $i => $b) {
+                $hasil['judul']['baris'][$i][] = $akun[$b[$letak]] ?? null;
+            }
+        }
+
+        return $this->kirim($hasil);
     }
 
     private function topologi(int $id): ResponseInterface
