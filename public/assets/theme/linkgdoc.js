@@ -96,7 +96,8 @@
     // ================= PANEL KANAN =================
     function kartu(l) {
         var k = jenis(l.link), j = judulDari(l.judul_id);
-        return '<div class="gdk-card" style="--gd-c:' + k[1] + '"><div class="gdk-card-head"><span class="gdk-ic"><i class="ti ' + k[0] + '"></i></span>' +
+        return '<div class="gdk-card' + (l.gambar ? ' is-foto' : '') + '" style="--gd-c:' + k[1] + '">' +
+            (l.gambar ? '<img class="gdk-foto" src="' + esc(l.gambar) + '" alt="" loading="lazy" draggable="false">' : '') + '<div class="gdk-card-head"><span class="gdk-ic"><i class="ti ' + k[0] + '"></i></span>' +
             '<div class="min-w-0 flex-1"><div class="gdk-title">' + esc(l.nama) + '</div><div class="gdk-host" title="' + esc(l.link) + '"><i class="ti ti-link"></i> ' + esc(k[2]) + '</div></div>' +
             (j.ubah ? '<div class="gdk-actions"><button type="button" class="gdk-act" data-edit="link" data-id="' + l.id + '" title="Edit" aria-label="Edit"><i class="ti ti-edit"></i></button>' +
                 '<button type="button" class="gdk-act is-del" data-hapus="link" data-id="' + l.id + '" title="Hapus" aria-label="Hapus"><i class="ti ti-trash"></i></button></div>' : '') + '</div>' +
@@ -191,6 +192,7 @@
         var f = $(modal).querySelector('form');
         f.reset();
         f.elements.id.value = edit ? id : '';
+        if (f.elements.hapus_gambar) f.elements.hapus_gambar.value = '';
         f.action = f.dataset.url + (edit ? '/update' : '/save');
         $(modal).querySelector('[data-kepala]').textContent = (edit ? 'Edit ' : 'Tambah ') + nama;
         return f;
@@ -266,14 +268,112 @@
         el.innerHTML = '<div class="gd-baris-atas"><span data-no></span>' + (edit ? '' : '<button type="button" data-buang><i class="ti ti-trash"></i> Hapus baris</button>') + '</div>' +
             '<div class="rf-group"><label class="rf-label" for="gl_n' + n + '">Nama <span class="req">*</span></label><input class="rf-input" id="gl_n' + n + '" name="nama[]" maxlength="150" required placeholder="Contoh: Notulen Meeting"></div>' +
             '<div class="rf-group"><label class="rf-label" for="gl_l' + n + '">Link <span class="req">*</span></label><input class="rf-input" id="gl_l' + n + '" name="link[]" maxlength="2000" required placeholder="https://docs.google.com/document/d/..."></div>' +
-            '<div class="rf-group"><label class="rf-label" for="gl_k' + n + '">Keterangan</label><textarea class="rf-input" id="gl_k' + n + '" name="keterangan[]" rows="2" maxlength="5000" placeholder="Masukkan keterangan"></textarea></div>';
+            '<div class="rf-group"><label class="rf-label" for="gl_k' + n + '">Keterangan</label><textarea class="rf-input" id="gl_k' + n + '" name="keterangan[]" rows="2" maxlength="5000" placeholder="Masukkan keterangan"></textarea></div>' +
+            '<div class="rf-group"><span class="rf-label">Foto latar kartu</span><div class="gd-foto">' +
+            '<label class="gd-foto-pilih" for="gl_g' + n + '"><img alt="" hidden><span><i class="ti ti-photo-plus"></i> Pilih foto</span></label>' +
+            '<input type="file" id="gl_g' + n + '" name="gambar[]" accept="image/jpeg,image/png,image/webp,image/gif" data-foto>' +
+            '<button type="button" class="gd-foto-buang" data-buang-foto hidden><i class="ti ti-trash"></i> Hapus foto</button></div>' +
+            '<div class="rf-hint">Opsional. JPG, PNG, WEBP, atau GIF, maksimal 10 MB.</div></div>';
         var isi = el.querySelectorAll('.rf-input');
         isi[0].value = b.nama || '';
         isi[1].value = b.link || '';
         isi[2].value = b.keterangan || '';
+        el.dataset.asal = b.gambar || ''; // foto yang sudah tersimpan di server
+        tampilFoto(el, b.gambar);
         $('gdBaris').appendChild(el);
         nomori();
         return isi[0];
+    }
+
+    // ---- foto latar kartu ----
+    function tampilFoto(baris, url) {
+        var img = baris.querySelector('.gd-foto img');
+        img.hidden = !url;
+        if (url) img.src = url; else img.removeAttribute('src');
+        baris.querySelector('.gd-foto-pilih').classList.toggle('is-isi', !!url);
+        baris.querySelector('.gd-foto-pilih span').innerHTML = '<i class="ti ti-photo-plus"></i> ' + (url ? 'Ganti foto' : 'Pilih foto');
+        baris.querySelector('[data-buang-foto]').hidden = !url;
+    }
+
+    // Dikecilkan di browser dulu supaya unggahan ringan; bila browser tidak bisa, berkas aslinya yang dikirim
+    function kecilkan(file) {
+        return createImageBitmap(file).then(function (g) {
+            var s = Math.min(1, 1200 / g.width), c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(g.width * s));
+            c.height = Math.max(1, Math.round(g.height * s));
+            var x = c.getContext('2d');
+            x.fillStyle = '#fff';
+            x.fillRect(0, 0, c.width, c.height);
+            x.drawImage(g, 0, 0, c.width, c.height);
+            return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', .9); });
+        }).then(function (b) { return b && b.size < file.size ? new File([b], 'foto.jpg', { type: 'image/jpeg' }) : file; });
+    }
+
+    function pilihFoto(input) {
+        var file = input.files[0], baris = input.closest('.gd-baris'), kirim = input.form.querySelector('[type=submit]');
+        if (!file) return tampilFoto(baris, baris.dataset.asal);
+        var tolak = function (teks) {
+            input.value = '';
+            tampilFoto(baris, baris.dataset.asal);
+            Swal.fire({ icon: 'warning', title: 'Foto Tidak Bisa Dipakai', text: teks, confirmButtonColor: '#185a82' });
+        };
+        var terisi = Array.prototype.filter.call(input.form.querySelectorAll('[data-foto]'), function (x) { return x.files.length; }).length;
+        if (terisi > 20) return tolak('Maksimal 20 foto sekali simpan. Simpan dulu, lalu tambahkan sisanya.');
+        kirim.disabled = true;
+        kecilkan(file).then(function (f) {
+            if (input.files[0] !== file) return;
+            if (f.size > 10485760) return tolak('Foto terlalu besar, maksimal 10 MB.');
+            if (f !== file) { var d = new DataTransfer(); d.items.add(f); input.files = d.files; }
+            input.form.elements.hapus_gambar.value = '';
+            var r = new FileReader();
+            r.onload = function () { tampilFoto(baris, r.result); };
+            r.readAsDataURL(f);
+        }).catch(function () { tolak('Berkas ini bukan gambar atau rusak. Pakai JPG, PNG, WEBP, atau GIF.'); })
+            .then(function () { kirim.disabled = false; });
+    }
+
+    // ---- efek love & bunga saat kartu dipencet ----
+    var EFEK = [['❤️', '💖', '💕', '💗', '💘'], ['🌸', '🌺', '🌷', '🌹', '🌻', '💐'], ['💖', '🌸', '✨', '🌷', '💕', '🌼'], ['🌸', '🍃', '🌼', '🦋']];
+    var TANPA_GERAK = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var acak = function (a, b) { return a + Math.random() * (b - a); };
+
+    function taburkan(x, y) {
+        if (TANPA_GERAK.matches || !document.body.animate) return;
+        var lapis = document.createElement('div'), isi = EFEK[Math.floor(Math.random() * EFEK.length)], lama = 0;
+        lapis.className = 'gd-efek';
+        lapis.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(lapis);
+        for (var i = 0; i < 24; i++) {
+            var b = document.createElement('span'), arah = acak(0, Math.PI * 2), jauh = acak(50, 170), durasi = acak(1100, 1900);
+            var dx = Math.cos(arah) * jauh, dy = Math.sin(arah) * jauh - 60, putar = acak(-200, 200), besar = acak(.7, 1.5);
+            b.textContent = isi[i % isi.length];
+            b.style.left = x + 'px';
+            b.style.top = y + 'px';
+            lapis.appendChild(b);
+            // menyebar dari titik yang dipencet, lalu melayang turun
+            b.animate([
+                { transform: 'translate(-50%,-50%) scale(0)', opacity: 1 },
+                { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) rotate(' + putar / 2 + 'deg) scale(' + besar + ')', opacity: 1, offset: .35 },
+                { transform: 'translate(calc(-50% + ' + dx * 1.3 + 'px),calc(-50% + ' + (dy + acak(90, 190)) + 'px)) rotate(' + putar + 'deg) scale(' + besar * .8 + ')', opacity: 0 }
+            ], { duration: durasi, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' });
+            lama = Math.max(lama, durasi);
+        }
+        setTimeout(function () { lapis.remove(); }, lama);
+    }
+
+    function pencetKartu(e, kartu) {
+        var buka = e.target.closest('.gdk-open'), r = (buka || kartu).getBoundingClientRect();
+        // lewat keyboard tidak ada titik klik: pakai tengahnya
+        if (e.detail) taburkan(e.clientX, e.clientY); else taburkan(r.left + r.width / 2, r.top + r.height / 2);
+        // tab baru menutupi halaman ini, jadi link dibuka sebentar kemudian supaya efeknya sempat terlihat
+        if (!buka || TANPA_GERAK.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        if (buka.dataset.tunggu) return;
+        buka.dataset.tunggu = '1';
+        setTimeout(function () {
+            delete buka.dataset.tunggu;
+            window.open(buka.href, '_blank', 'noopener,noreferrer');
+        }, 600);
     }
 
     function nomori() {
@@ -319,6 +419,13 @@
     document.addEventListener('click', function (e) {
         var el;
         if ((el = e.target.closest('[data-tutup]'))) return tutup(el.closest('.fixed'));
+        if ((el = e.target.closest('[data-buang-foto]'))) {
+            var br = el.closest('.gd-baris');
+            br.querySelector('[data-foto]').value = '';
+            br.dataset.asal = '';
+            br.closest('form').elements.hapus_gambar.value = '1';
+            return tampilFoto(br, '');
+        }
         if ((el = e.target.closest('[data-buang]'))) { el.closest('.gd-baris').remove(); return nomori(); }
         if ((el = e.target.closest('[data-edit]'))) {
             var id = +el.dataset.id;
@@ -336,9 +443,17 @@
                 g.classList.toggle('is-buka', BUKA[kunci]);
                 return;
             }
-            pilih(el.dataset.pilih, el.dataset.id);
+            return pilih(el.dataset.pilih, el.dataset.id);
         }
+        if ((el = e.target.closest('.gdk-card'))) pencetKartu(e, el);
     });
+    document.addEventListener('change', function (e) { if (e.target.matches('[data-foto]')) pilihFoto(e.target); });
+    // foto gagal dimuat: kartu kembali ke tampilan biasa
+    document.addEventListener('error', function (e) {
+        if (!e.target.matches || !e.target.matches('.gdk-foto')) return;
+        e.target.closest('.gdk-card').classList.remove('is-foto');
+        e.target.remove();
+    }, true);
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && !Swal.isVisible()) ['modal_judul', 'modal_subjudul', 'modal_link'].forEach(function (m) { tutup($(m)); });
         if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.gd-item')) { e.preventDefault(); e.target.click(); }
@@ -361,7 +476,9 @@
         if (D.popup === 'judul') formJudul(i);
         if (D.popup === 'subjudul') formSub(i);
         if (D.popup === 'link') {
-            i.baris = (i.nama || []).map(function (n, x) { return { nama: n, link: (i.link || [])[x], keterangan: (i.keterangan || [])[x] }; });
+            // foto yang baru dipilih tidak bisa dikembalikan browser; saat edit, foto yang tersimpan tetap ditampilkan
+            var asal = +i.id ? cari(D.link, i.id) : null;
+            i.baris = (i.nama || []).map(function (n, x) { return { nama: n, link: (i.link || [])[x], keterangan: (i.keterangan || [])[x], gambar: asal && asal.gambar }; });
             formLink(i);
         }
     }

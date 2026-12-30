@@ -32,8 +32,12 @@ CREATE TABLE IF NOT EXISTS `d_link_gdoc` (
   `nama` varchar(150) NOT NULL,
   `link` varchar(2000) NOT NULL,
   `keterangan` text DEFAULT NULL,
+  `gambar` varchar(60) DEFAULT NULL,
   `created_at` datetime DEFAULT current_timestamp(),
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_link_gdoc_isi` (`judul_id`, `subjudul_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2026-12-30: foto latar kartu link (berkasnya di writable/uploads/link-gdoc). Aman dijalankan ulang.
+ALTER TABLE `d_link_gdoc` ADD COLUMN IF NOT EXISTS `gambar` varchar(60) DEFAULT NULL AFTER `keterangan`;

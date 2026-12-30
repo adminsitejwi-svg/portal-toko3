@@ -6,5 +6,5 @@ namespace App\Models;
 class LinkGdocModel extends LinkGdocBaseModel
 {
     protected $table         = 'd_link_gdoc';
-    protected $allowedFields = ['judul_id', 'subjudul_id', 'nama', 'link', 'keterangan'];
+    protected $allowedFields = ['judul_id', 'subjudul_id', 'nama', 'link', 'keterangan', 'gambar'];
 }

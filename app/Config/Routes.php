@@ -374,6 +374,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('LinkGdoc/subjudul/save', 'LinkGdoc::saveSubjudul');
     $routes->post('LinkGdoc/subjudul/update', 'LinkGdoc::updateSubjudul');
     $routes->post('LinkGdoc/subjudul/delete/(:num)', 'LinkGdoc::deleteSubjudul/$1');
+    $routes->get('LinkGdoc/gambar/(:num)', 'LinkGdoc::gambar/$1'); // foto latar kartu, hak lihatnya sama dengan link
     $routes->post('LinkGdoc/link/save', 'LinkGdoc::saveLink');
     $routes->post('LinkGdoc/link/update', 'LinkGdoc::updateLink');
     $routes->post('LinkGdoc/link/delete/(:num)', 'LinkGdoc::deleteLink/$1');

@@ -100,9 +100,10 @@
                 <h3 class="text-xl font-bold" data-kepala></h3>
                 <button type="button" class="gd-x" data-tutup title="Tutup" aria-label="Tutup"><i class="ti ti-x"></i></button>
             </div>
-            <form method="POST" data-url="<?= site_url('LinkGdoc/link') ?>">
+            <form method="POST" enctype="multipart/form-data" data-url="<?= site_url('LinkGdoc/link') ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="id">
+                <input type="hidden" name="hapus_gambar">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4">
                     <div class="rf-group">
                         <label class="rf-label" for="gl_judul">Judul <span class="req">*</span></label>

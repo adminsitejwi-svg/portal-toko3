@@ -2,10 +2,12 @@
 
 namespace App\Controllers;
 
+use App\Libraries\GambarKartu;
 use App\Libraries\HakAkses;
 use App\Models\LinkGdocJudulModel;
 use App\Models\LinkGdocModel;
 use App\Models\LinkGdocSubjudulModel;
+use RuntimeException;
 
 // Halaman Link GDOC (menu Data Teknis NOC > Link GDOC). Bertingkat seperti Data IP Public, kartu link seperti NetMon:
 //   Judul > Sub Judul (bisa di dalam sub judul lain) > Link (jumlahnya bebas)
@@ -46,6 +48,11 @@ class LinkGdoc extends BaseController
     private function bolehUbah(array $judul): bool
     {
         return $this->admin() || (! (int) $judul['publik'] && (int) $judul['user_id'] === $this->userId());
+    }
+
+    private function bolehLihat(array $judul): bool
+    {
+        return (int) $judul['publik'] === 1 || (int) $judul['user_id'] === $this->userId() || $this->admin();
     }
 
     /** Judul yang boleh diubah akun ini; null bila tidak ada / milik akun lain */
@@ -131,6 +138,8 @@ class LinkGdoc extends BaseController
                 'link'  => array_map(static fn ($l) => [
                     'id' => (int) $l['id'], 'judul_id' => (int) $l['judul_id'], 'subjudul_id' => (int) $l['subjudul_id'],
                     'nama' => $l['nama'], 'link' => $l['link'], 'keterangan' => (string) $l['keterangan'],
+                    // v = nama berkas, supaya foto yang diganti tidak diambil dari cache browser
+                    'gambar' => empty($l['gambar']) ? '' : site_url('LinkGdoc/gambar/' . (int) $l['id']) . '?v=' . substr($l['gambar'], 0, 8),
                 ], $lnk),
             ],
         ]);
@@ -366,7 +375,51 @@ class LinkGdoc extends BaseController
         return ['judul_id' => $judulId, 'subjudul_id' => $subId];
     }
 
-    /** Baris link dari form (nama[], link[], keterangan[]); baris kosong dilewati, string = pesan error */
+    /** Foto latar kartu (GET LinkGdoc/gambar/{id link}) */
+    public function gambar($id)
+    {
+        $l    = $this->siap() ? $this->linkModel->find((int) $id) : null;
+        $j    = $l ? $this->judulModel->find((int) $l['judul_id']) : null;
+        $path = $j && $this->bolehLihat($j) ? GambarKartu::path($l['gambar'] ?? null) : null;
+        session()->close();
+        if (! $path) {
+            return $this->response->setStatusCode(404)->setBody('');
+        }
+
+        return $this->response->setContentType('image/jpeg')->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Cache-Control', 'private, max-age=604800')->setBody(file_get_contents($path));
+    }
+
+    /**
+     * Simpan foto yang diunggah bersama baris link (gambar[], urutannya sama dengan nama[]).
+     *
+     * @param array<int, array> $baris hasil barisLink()
+     *
+     * @return array<int, string>|string nomor baris => nama berkas; string = pesan error (tidak ada yang tertinggal)
+     */
+    private function simpanGambar(array $baris)
+    {
+        $hasil = [];
+        foreach ($this->request->getFileMultiple('gambar') ?? [] as $i => $f) {
+            if (! isset($baris[$i]) || $f->getError() === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            try {
+                if (! \Config\Database::connect()->fieldExists('gambar', 'd_link_gdoc')) {
+                    throw new RuntimeException('Kolom foto belum ada di database. Jalankan database/d_link_gdoc.sql.');
+                }
+                $hasil[$i] = GambarKartu::simpan($f);
+            } catch (RuntimeException $e) {
+                array_map([GambarKartu::class, 'hapus'], $hasil);
+
+                return (count($baris) > 1 ? 'Link ke-' . ($i + 1) . ': ' : '') . $e->getMessage();
+            }
+        }
+
+        return $hasil;
+    }
+
+    /** Baris link dari form (nama[], link[], keterangan[]), nomornya tetap nomor baris di form; baris kosong dilewati, string = pesan error */
     private function barisLink()
     {
         $ambil = function (string $k): array {
@@ -408,7 +461,7 @@ class LinkGdoc extends BaseController
                 return $ke . 'Link tidak valid. Contoh: https://docs.google.com/document/d/...';
             }
             $b['keterangan'] = $b['keterangan'] ?: null;
-            $baris[]         = $b;
+            $baris[$i]       = $b;
         }
         if (! $baris) {
             return 'Isi minimal satu link.';
@@ -424,14 +477,20 @@ class LinkGdoc extends BaseController
         if (is_string($baris)) {
             return $this->gagal('link', $baris);
         }
+        $foto = $this->simpanGambar($baris);
+        if (is_string($foto)) {
+            return $this->gagal('link', $foto);
+        }
 
         $db = \Config\Database::connect();
         $db->transStart();
-        foreach ($baris as $b) {
-            $this->linkModel->insert($tempat + $b);
+        foreach ($baris as $i => $b) {
+            $this->linkModel->insert($tempat + $b + (isset($foto[$i]) ? ['gambar' => $foto[$i]] : []));
         }
         $db->transComplete();
         if (! $db->transStatus()) {
+            array_map([GambarKartu::class, 'hapus'], $foto);
+
             return $this->gagal('link', 'Link gagal disimpan, coba lagi.');
         }
 
@@ -452,7 +511,25 @@ class LinkGdoc extends BaseController
         if (is_string($baris)) {
             return $this->gagal('link', $baris);
         }
-        $this->linkModel->update((int) $lama['id'], $tempat + $baris[0]);
+        $foto = $this->simpanGambar($baris);
+        if (is_string($foto)) {
+            return $this->gagal('link', $foto);
+        }
+        $data = $tempat + reset($baris);
+        $baru = reset($foto) ?: null;
+        // foto lama dibuang bila diganti atau diminta dihapus
+        $buang = ! empty($lama['gambar']) && ($baru || $this->angka('hapus_gambar') === 1);
+        if ($baru || $buang) {
+            $data['gambar'] = $baru;
+        }
+        if (! $this->linkModel->update((int) $lama['id'], $data)) {
+            GambarKartu::hapus($baru);
+
+            return $this->gagal('link', 'Link gagal diperbarui, coba lagi.');
+        }
+        if ($buang) {
+            GambarKartu::hapus($lama['gambar']);
+        }
 
         return $this->ke(self::pilih($tempat['judul_id'], $tempat['subjudul_id']), 'success', 'Link berhasil diperbarui.');
     }
@@ -464,6 +541,7 @@ class LinkGdoc extends BaseController
             return $this->tidakAda('Link');
         }
         $this->linkModel->delete((int) $l['id']);
+        GambarKartu::hapus($l['gambar'] ?? null);
 
         return $this->ke(self::pilih((int) $l['judul_id'], (int) $l['subjudul_id']), 'success', 'Link berhasil dihapus.');
     }
