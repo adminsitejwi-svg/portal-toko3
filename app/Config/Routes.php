@@ -433,6 +433,8 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->post('NetmonZte/onu-ports', 'NetmonZte::onuPorts');
     $routes->post('NetmonZte/ont-deteksi', 'NetmonZte::ontDeteksi'); // ONT baru yang belum didaftarkan
     $routes->post('NetmonZte/ont-aktivasi', 'NetmonZte::ontAktivasi'); // pratinjau, atau jalan=1 menulis ke OLT
+    $routes->post('NetmonZte/onu-aksi', 'NetmonZte::onuAksi'); // ubah nama / reboot / hapus ONU; jalan=1 menulis ke OLT
+    $routes->post('NetmonZte/onu-status', 'NetmonZte::onuStatus'); // pantau ONU offline/online setelah reboot
     $routes->post('NetmonZte/onu-riwayat', 'NetmonZte::onuRiwayat'); // riwayat Rx dari sinkron cron (php spark netmonzte:sync)
     $routes->post('NetmonZte/onu-live', 'NetmonZte::onuLive'); // grafik 5 Menit: Rx satu ONU dibaca langsung tiap +-2 detik
 

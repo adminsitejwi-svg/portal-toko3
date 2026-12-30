@@ -779,7 +779,7 @@
                 #onuTable .onu-c-onu { width:180px }
                 #onuTable .onu-c-rx { width:150px }
                 #onuTable .onu-c-status { width:140px }
-                #onuTable .onu-c-aksi { width:110px }
+                #onuTable .onu-c-aksi { width:220px }
                 #onuTable td.onu-nama { white-space:normal;word-break:break-word;line-height:1.45;min-width:260px }
                 #onuTabelWrap .onu-toolbar, #onuTabelWrap > .flex { gap:10px 12px }
                 #onuTabelWrap .rfo-footer { padding-top:14px }
@@ -793,6 +793,14 @@
                 .onu-btn-detail { padding:3px 10px;border-radius:8px;border:1px solid var(--rf-border,#dbe3ee);background:var(--rf-card,#fff);color:#2f6bff;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:4px }
                 .onu-filter-nama { max-width:280px;text-overflow:ellipsis }
                 .onu-btn-detail:hover { background:#2f6bff;color:#fff;border-color:#2f6bff }
+                .onu-aksi { display:flex;align-items:center;gap:6px }
+                .onu-btn-ikon { padding:5px 8px;font-size:14px;line-height:1 }
+                .onu-btn-ikon.is-reboot { color:#d97706 } .onu-btn-ikon.is-reboot:hover { background:#d97706;border-color:#d97706;color:#fff }
+                .onu-btn-ikon.is-hapus { color:#dc2626 } .onu-btn-ikon.is-hapus:hover { background:#dc2626;border-color:#dc2626;color:#fff }
+                .onu-aksi-info td:last-child { white-space:normal;overflow-wrap:anywhere }
+                .onu-proses { margin-top:4px;font-size:12px;font-weight:600;white-space:normal }
+                .onu-proses.is-jalan { color:#d97706 } .onu-proses.is-selesai { color:#059669 } .onu-proses.is-galat { color:#dc2626 }
+                .onu-proses .ti-loader { display:inline-block;animation:onuspin 1s linear infinite }
             </style>
 
             <script>
@@ -804,6 +812,8 @@
                     urlNama: "<?= site_url('NetmonZte/onu-nama') ?>",
                     urlRiwayat: "<?= site_url('NetmonZte/onu-riwayat') ?>",
                     urlLive: "<?= site_url('NetmonZte/onu-live') ?>",
+                    urlAksi: "<?= site_url('NetmonZte/onu-aksi') ?>",
+                    urlStatus: "<?= site_url('NetmonZte/onu-status') ?>",
                     adaAkun: <?= $oltAkun ? 'true' : 'false' ?>
                 };
                 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -1118,11 +1128,11 @@
                             tbody.innerHTML = rows.map((r,i) => {
                                 onuRowIndex[r.id] = i;
                                 const rxOrder = (r.rx !== null ? r.rx : -999);
-                                return '<tr><td>'+(i+1)+'</td><td>gpon_onu-'+esc(r.id)+'</td>'+
+                                return '<tr><td>'+(i+1)+'</td><td>'+selOnu(r.id)+'</td>'+
                                     '<td class="onu-nama" data-onu="'+esc(r.id)+'">'+(r.nama !== undefined ? esc(r.nama) : '<span class="onu-nama-load"><i class="ti ti-loader"></i></span>')+'</td>'+
                                     '<td class="onu-rx" data-order="'+rxOrder+'">'+(r.rx!==null?esc(r.rx):esc(r.teks))+'</td>'+
                                     '<td data-search="'+esc(r.label)+'" data-order="'+(urut[r.kelas] ?? 0)+'">'+badge(r.kelas,r.label)+'</td>'+
-                                    '<td><button type="button" class="onu-btn-detail" onclick="detailOnu(\''+esc(r.id)+'\')"><i class="ti ti-info-circle"></i> Detail</button></td></tr>';
+                                    '<td>'+tombolAksi(r.id)+'</td></tr>';
                             }).join('');
                             if (!simpan) {
                                 // tabel baru: filter & pencarian lama dikosongkan agar sama dengan isi tabel
@@ -1223,13 +1233,15 @@
                             return;
                         }
                         const part = antre.splice(0, chunk);
+                        const dikirim = Date.now();
                         aktif++;
                         fetch(ONU.urlNama, { method:'POST', headers:{'X-Requested-With':'XMLHttpRequest'}, body:new URLSearchParams({id:ONU.id, onus:part.join(',')}) })
                             .then(jsonNz)
                             .then(res => {
                                 const data = (res.ok && res.data) ? res.data : {};
                                 part.forEach(onu => {
-                                    if (data[onu]) { isi(onu, data[onu].name || '-'); selesai++; }
+                                    if (onuNamaDiubah[onu] > dikirim) selesai++; // baru diubah lewat Ubah nama: bacaan ini sudah basi
+                                    else if (data[onu]) { isi(onu, data[onu].name || '-'); selesai++; }
                                     else if (res.ok && !sudahUlang[onu]) { sudahUlang[onu] = 1; antre.push(onu); } // belum sempat terbaca: ulang sekali
                                     else { isi(onu, cadangan(onu)); selesai++; }
                                 });
@@ -1350,6 +1362,114 @@
                                 willClose: () => { nomorRiw++; if (grafikRiw) { grafikRiw.destroy(); grafikRiw = null; } } });
                         })
                         .catch(() => Swal.fire({icon:'error',title:'Gagal',text:'Permintaan gagal, coba lagi.'}));
+                }
+
+                // ====== Ubah nama, reboot, hapus ONU ======
+                // Popup membaca ONU dari OLT dulu, lalu perintah dikirim bersama SN-nya: server menolak bila nomor ONU sudah dipakai perangkat lain.
+                const onuProses = {};      // id ONU -> { teks, kelas } keterangan reboot di kolom ONU
+                const onuNamaDiubah = {};  // id ONU -> waktu nama diubah di sini, agar tidak ditimpa bacaan yang lebih lama
+
+                function selOnu(id) {
+                    const p = onuProses[id];
+                    return 'gpon_onu-' + esc(id) + (p ? '<div class="onu-proses ' + p.kelas + '">' + (p.kelas === 'is-jalan' ? '<i class="ti ti-loader"></i> ' : '') + esc(p.teks) + '</div>' : '');
+                }
+                function tandaiProses(id, teks, kelas) {
+                    if (teks) onuProses[id] = { teks, kelas }; else delete onuProses[id];
+                    if (onuDT && onuRowIndex[id] !== undefined) onuDT.cell(onuRowIndex[id], 1).data(selOnu(id));
+                }
+                function tombolAksi(id) {
+                    const tombol = (aksi, ikon, judul, kelas) => '<button type="button" class="onu-btn-detail onu-btn-ikon ' + kelas + '" onclick="aksiOnu(\'' + esc(id) + '\',\'' + aksi + '\')" title="' + judul + '" aria-label="' + judul + ' ' + esc(id) + '"><i class="ti ' + ikon + '"></i></button>';
+                    return '<div class="onu-aksi"><button type="button" class="onu-btn-detail" onclick="detailOnu(\'' + esc(id) + '\')"><i class="ti ti-info-circle"></i> Detail</button>'
+                        + tombol('nama', 'ti-pencil', 'Ubah nama', '') + tombol('reboot', 'ti-power', 'Reboot', 'is-reboot') + tombol('hapus', 'ti-trash', 'Hapus', 'is-hapus') + '</div>';
+                }
+                function kabarOnu(icon, title) {
+                    // jangan menutup popup yang sedang dipakai; toast lama dan popup yang sedang menutup (swal2-hide) boleh diganti
+                    if (Swal.isVisible() && !/swal2-(hide|toast)/.test(Swal.getPopup().className)) return;
+                    Swal.fire({ toast:true, position:'top-end', icon, title:esc(title), showConfirmButton:false, timer:5000, timerProgressBar:true });
+                }
+                // baca ulang tabel dari OLT, hanya bila PON ONU itu yang sedang tampil
+                function segarkanPon(onu) {
+                    const pon = onu.split(':')[0];
+                    if (onuPonAktif === pon && document.getElementById('ponPort').value === pon) muatOnu({ mode:'live', pertahankan:true });
+                }
+
+                async function aksiOnu(onu, aksi) {
+                    if (aksi === 'reboot' && (onuProses[onu] || {}).kelas === 'is-jalan') return kabarOnu('info', 'ONU ' + onu + ' masih dalam proses reboot.');
+                    ontTunggu('Membaca ONU ' + onu, 'Menghubungi OLT...');
+                    const r = await ontKirim(ONU.urlAksi, { onu, aksi });
+                    if (!r.ok) return void Swal.fire({ icon:'error', title:'Gagal', text:r.pesan, confirmButtonColor:'#2f6bff' });
+
+                    const info = '<div class="ont-gulir"><table class="ont-tabel onu-aksi-info"><tbody>'
+                        + [['ONU', onu], ['Nama / No. Pelanggan', r.nama || '-'], ['Serial Number', r.sn], ['Status', r.online ? 'Online' : 'Tidak online (' + (r.fase || '-') + ')']]
+                            .map(([k, v]) => '<tr><td>' + k + '</td><td><b>' + esc(v) + '</b></td></tr>').join('') + '</tbody></table></div>';
+                    const catatan = t => '<p class="ont-catatan"><i class="ti ti-alert-triangle"></i> ' + t + '</p>';
+                    const popup = {
+                        nama: { title:'Ubah Nama ONU', html:info, confirmButtonText:'Simpan', confirmButtonColor:'#2f6bff',
+                            input:'text', inputLabel:'Nama baru', inputValue:r.nama, inputAttributes:{ maxlength:'64', autocomplete:'off' },
+                            inputValidator: v => {
+                                v = v.trim();
+                                if (!v) return 'Nama wajib diisi.';
+                                if (v === r.nama) return 'Nama masih sama dengan yang sekarang.';
+                                if (/[?"']/.test(v)) return 'Nama tidak boleh memakai tanda tanya atau tanda kutip.';
+                            } },
+                        reboot: { icon:'warning', title:'Reboot ONU?', html:info + catatan('Internet pelanggan ini putus selama ONU menyala ulang.'), confirmButtonText:'Ya, Reboot!', confirmButtonColor:'#d97706', focusCancel:true },
+                        hapus: { icon:'warning', title:'Hapus ONU?', html:info + catatan((r.online ? 'ONU ini sedang online, internet pelanggan akan langsung putus. ' : '') + 'Pendaftaran dan semua pengaturannya di OLT ikut terhapus dan tidak bisa dibatalkan.'), confirmButtonText:'Ya, Hapus!', confirmButtonColor:'#dc2626', focusCancel:true }
+                    }[aksi];
+                    let kirimPada = 0;
+                    const y = await Swal.fire({
+                        width:620, showCancelButton:true, cancelButtonText:'Batal', cancelButtonColor:'#6b7280', reverseButtons:true,
+                        showLoaderOnConfirm:true, allowOutsideClick:() => !Swal.isLoading(), allowEscapeKey:() => !Swal.isLoading(), ...popup,
+                        preConfirm: async v => {
+                            kirimPada = Date.now();
+                            const res = await ontKirim(ONU.urlAksi, { onu, aksi, sn:r.sn, nama:aksi === 'nama' ? v.trim() : '', jalan:1 });
+                            if (res.ok) return res;
+                            Swal.showValidationMessage('<div>' + esc(res.pesan) + (res.jawab ? '<pre class="ont-pre">' + esc(res.jawab) + '</pre>' : '') + '</div>');
+                            return false;
+                        }
+                    });
+                    if (!y.isConfirmed) return;
+                    const res = y.value;
+
+                    if (aksi === 'nama') {
+                        onuNamaDiubah[onu] = Date.now();
+                        if (onuDT && onuRowIndex[onu] !== undefined) {
+                            onuDT.cell(onuRowIndex[onu], 2).data(esc(res.nama));
+                            isiDropdownNama();
+                            terapkanFilterNama();
+                        }
+                    } else if (aksi === 'hapus') {
+                        segarkanPon(onu);
+                    } else {
+                        pantauReboot(onu, kirimPada);
+                    }
+                    kabarOnu('success', res.pesan);
+                }
+
+                // Setelah reboot: ikuti keadaan ONU di OLT (offline -> online), lalu tabel dibaca ulang sendiri.
+                async function pantauReboot(onu, mulai) {
+                    const batas = mulai + 6 * 60000;
+                    let online = true, pernahMati = false, gagal = 0;
+                    tandaiProses(onu, 'Reboot dikirim, menunggu ONU mati', 'is-jalan');
+                    while (Date.now() < batas && gagal < 5) {
+                        const r = await ontKirim(ONU.urlStatus, { onu, online:online ? 1 : 0 });
+                        if (!r.ok) { gagal++; await new Promise(s => setTimeout(s, 4000)); continue; }
+                        gagal = 0;
+                        online = r.online;
+                        if (!online) {
+                            pernahMati = true;
+                            tandaiProses(onu, 'Sedang reboot (' + r.fase + ')', 'is-jalan');
+                        } else if (pernahMati || (r.detik !== null && r.detik * 1000 < Date.now() - mulai)) {
+                            tandaiProses(onu, 'Online kembali', 'is-selesai');
+                            kabarOnu('success', 'ONU ' + onu + ' sudah online kembali.');
+                            segarkanPon(onu);
+                            setTimeout(() => { if ((onuProses[onu] || {}).kelas === 'is-selesai') tandaiProses(onu); }, 60000);
+                            return;
+                        }
+                    }
+                    const teks = gagal ? 'Status reboot tidak terbaca' : (pernahMati ? 'Belum online setelah 6 menit' : 'ONU tidak terlihat reboot');
+                    tandaiProses(onu, teks, 'is-galat');
+                    kabarOnu('warning', 'ONU ' + onu + ': ' + teks + '.');
+                    segarkanPon(onu);
                 }
 
                 // ====== Grafik riwayat Rx power (dari sinkron cron) di popup Detail ======

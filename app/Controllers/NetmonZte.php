@@ -9,7 +9,7 @@ use App\Models\DeviceMonitoringModel;
 use App\Models\OltSshModel;
 use RuntimeException;
 
-// Halaman NetMon ZTE (menu NMS JWI Group > NetMon ZTE): ONU & Redaman OLT ZTE lewat SSH. Semuanya hanya membaca, kecuali ontAktivasi() yang mendaftarkan ONT baru.
+// Halaman NetMon ZTE (menu NMS JWI Group > NetMon ZTE): ONU & Redaman OLT ZTE lewat SSH. Semuanya hanya membaca, kecuali ontAktivasi() (daftarkan ONT baru) dan onuAksi() (ubah nama, reboot, hapus ONU).
 // Dulu panel di Device Monitoring View; dipisah jadi halaman sendiri. Device OLT diambil dari
 // Device Monitoring (device_group OLT / vendor mengandung olt/zte), akun SSH di tabel d_olt_ssh.
 class NetmonZte extends BaseController
@@ -630,4 +630,184 @@ class NetmonZte extends BaseController
         return $this->response->setJSON(['ok' => true, 'onu' => $onu, 'pesan' => 'ONT ' . $d['sn'] . ' berhasil diaktifkan sebagai ONU ' . $onu . '.']);
     }
 
+    /**
+     * Ubah nama, reboot, atau hapus satu ONU (POST NetmonZte/onu-aksi: id, onu, aksi nama|reboot|hapus, nama, sn, jalan).
+     * jalan kosong = hanya baca ONU untuk popup konfirmasi; jalan = 1 menulis ke OLT, dan hanya bila SN di nomor ONU itu
+     * masih sama dengan yang dilihat di popup (nomor ONU bisa sudah dipakai pelanggan lain).
+     */
+    public function onuAksi()
+    {
+        $siap = $this->siapOnt();
+        if (is_string($siap)) {
+            return $this->jsonGagal($siap);
+        }
+        [$dv, $akun] = $siap;
+        $id    = (int) $dv['id'];
+        $isi   = fn (string $k): string => trim((string) $this->request->getPost($k));
+        $onu   = $isi('onu');
+        $aksi  = $isi('aksi');
+        $nama  = $isi('nama');
+        $jalan = $isi('jalan') === '1';
+        if (! OltGpon::onuValid($onu) || ! in_array($aksi, ['nama', 'reboot', 'hapus'], true)) {
+            return $this->jsonGagal('ONU atau aksi tidak valid. Muat ulang halaman.');
+        }
+        if ($jalan && $aksi === 'nama' && ! OltGpon::pelangganValid($nama)) {
+            return $this->jsonGagal('Nama wajib diisi, maksimal 64 karakter, tanpa tanda tanya atau tanda kutip.');
+        }
+
+        // kunci yang sama dengan ontAktivasi(): hanya satu perubahan per OLT pada satu waktu
+        $kunci = null;
+        if ($jalan) {
+            $kunci = fopen(WRITEPATH . 'cache/ont-aktivasi-' . $id . '.lock', 'c');
+            if (! $kunci || ! flock($kunci, LOCK_EX | LOCK_NB)) {
+                return $this->jsonGagal('Ada perubahan lain yang sedang berjalan di OLT ini. Coba lagi sebentar.');
+            }
+        }
+
+        set_time_limit(180);
+        ignore_user_abort($jalan);
+        session()->close();
+        $terkirim = false;
+        try {
+            $ssh    = $this->sshOlt($dv, $akun);
+            $detail = OltGpon::parseDetail($ssh->shellBanyak([OltGpon::cmdDetail($onu)], 30.0)[0] ?? '');
+            $sn     = $detail['sn'] ?? '';
+            $lama   = $detail['name'] ?? '';
+            if ($sn === '') {
+                return $this->jsonGagal('ONU ' . $onu . ' tidak terbaca di OLT, mungkin sudah dihapus. Klik "Refresh dari OLT".');
+            }
+            if ($aksi === 'reboot' && ! OltGpon::online($detail)) {
+                return $this->jsonGagal('ONU ' . $onu . ' sedang tidak online (' . ($detail['phase'] ?? 'status tidak terbaca') . '), jadi tidak bisa direboot dari OLT.');
+            }
+            if (! $jalan) {
+                return $this->response->setJSON([
+                    'ok' => true, 'onu' => $onu, 'nama' => $lama, 'sn' => $sn,
+                    'fase' => $detail['phase'] ?? '', 'online' => OltGpon::online($detail),
+                ]);
+            }
+            if (strcasecmp($sn, $isi('sn')) !== 0) {
+                return $this->jsonGagal('ONU ' . $onu . ' sekarang dipakai perangkat lain (SN ' . $sn . '). Tidak ada yang diubah. Klik "Refresh dari OLT".');
+            }
+
+            $terkirim = true;
+            $hasil    = $ssh->konfigurasi(OltGpon::perintahAksi($aksi, $onu, $nama), [OltGpon::class, 'ditolak'], 60.0, $aksi !== 'nama');
+            $gagal    = $hasil['gagal'];
+            // gagal di "end" tidak masalah: perintah intinya sudah diterima
+            if ($gagal !== null && $gagal <= OltGpon::INDEKS_AKSI) {
+                $jawab = $hasil['hasil'][$gagal];
+                $this->catatAksi($dv, $aksi, $onu, $sn, $lama, $nama, 'GAGAL');
+
+                return $this->response->setJSON([
+                    'ok'    => false,
+                    'pesan' => OltGpon::ditolak($jawab) || $gagal < OltGpon::INDEKS_AKSI
+                        ? 'OLT menolak perintah. Tidak ada yang diubah.'
+                        : 'OLT tidak memberi jawaban yang dikenali. Perintah mungkin sudah masuk, periksa ONU ' . $onu . ' di OLT.',
+                    'jawab' => $jawab,
+                ]);
+            }
+
+            // baca ulang dari OLT: yang ditampilkan adalah keadaan sebenarnya, bukan yang dikirim
+            $pesan = 'Perintah reboot ONU ' . $onu . ' terkirim.';
+            $kabar = '';
+            if ($aksi === 'nama') {
+                $baru = OltSync::bacaNama($ssh, [$onu], 20.0);
+                OltSync::simpanNama($id, $baru);
+                $kini = $baru[$onu]['name'] ?? null;
+                if ($kini !== $nama) {
+                    $kabar = $kini === null ? 'Nama sudah dikirim, tetapi hasilnya tidak bisa dibaca ulang dari OLT.' : 'Nama sudah dikirim, tetapi di OLT sekarang terbaca "' . $kini . '".';
+                }
+                $pesan = 'Nama ONU ' . $onu . ' sudah diubah di OLT.';
+            } elseif ($aksi === 'hapus') {
+                [$pon, $nomor] = explode(':', $onu);
+                $config = $ssh->shellBanyak([OltGpon::cmdConfigPon($pon)], 30.0)[0] ?? '';
+                if (OltGpon::gagalBaca($config)) {
+                    $kabar = 'Perintah hapus diterima OLT, tetapi hasilnya tidak bisa dibaca ulang.';
+                } elseif (isset(OltGpon::parseTerdaftar($config)[(int) $nomor])) {
+                    $kabar = 'Perintah hapus diterima, tetapi ONU ' . $onu . ' masih terdaftar di OLT.';
+                } else {
+                    OltSync::hapusOnu($id, $onu);
+                }
+                $pesan = 'ONU ' . $onu . ' sudah dihapus dari OLT.';
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Aksi ' . $aksi . ' ONU ' . $onu . ': ' . get_class($e) . ' ' . $e->getMessage());
+            if ($terkirim) {
+                $this->catatAksi($dv, $aksi, $onu, $sn, $lama, $nama, 'TIDAK PASTI');
+            }
+
+            return $this->jsonGagal($e->getMessage() . ($terkirim ? ' Periksa ONU ' . $onu . ' di OLT, perintah mungkin sudah masuk.' : ''));
+        } finally {
+            if (isset($ssh)) {
+                $ssh->tutup();
+            }
+            if ($kunci) {
+                flock($kunci, LOCK_UN);
+                fclose($kunci);
+            }
+        }
+
+        $this->catatAksi($dv, $aksi, $onu, $sn, $lama, $nama, $kabar === '' ? '' : 'BELUM TERKONFIRMASI');
+
+        return $kabar === ''
+            ? $this->response->setJSON(['ok' => true, 'pesan' => $pesan, 'nama' => $nama])
+            : $this->jsonGagal($kabar);
+    }
+
+    /** Change Log untuk onuAksi(). */
+    private function catatAksi(array $dv, string $aksi, string $onu, string $sn, string $lama, string $nama, string $status): void
+    {
+        helper('activity');
+        $judul = ['nama' => 'Ubah nama ONU', 'reboot' => 'Reboot ONU', 'hapus' => 'Hapus ONU'][$aksi];
+        log_activity(
+            $aksi === 'hapus' ? 'delete' : 'update',
+            'd_olt_onu',
+            $onu,
+            $judul . ($status !== '' ? ' ' . $status : '') . ' ' . $onu . ' (' . $dv['hostname'] . '), SN ' . $sn . ', ' . ($aksi === 'nama' ? '"' . $lama . '" menjadi "' . $nama . '"' : 'pelanggan ' . $lama),
+            ['onu' => $onu, 'nama' => $lama, 'sn' => $sn],
+            $aksi === 'nama' ? ['onu' => $onu, 'nama' => $nama, 'sn' => $sn] : null
+        );
+    }
+
+    /**
+     * Keadaan satu ONU setelah reboot (POST NetmonZte/onu-status: id, onu, online 1|0 = keadaan terakhir di browser).
+     * Satu sesi SSH membaca tiap +-3 detik dan langsung menjawab begitu keadaannya berubah, paling lama +-20 detik.
+     */
+    public function onuStatus()
+    {
+        $siap = $this->siapOnt();
+        if (is_string($siap)) {
+            return $this->jsonGagal($siap);
+        }
+        $onu = trim((string) $this->request->getPost('onu'));
+        if (! OltGpon::onuValid($onu)) {
+            return $this->jsonGagal('Format ONU salah.');
+        }
+        $dulu = $this->request->getPost('online') === '1';
+
+        set_time_limit(60);
+        session()->close();
+        $mulai = microtime(true);
+        try {
+            $ssh = $this->sshOlt(...$siap);
+            while (true) {
+                $detail = OltGpon::parseDetail($ssh->shellBanyak([OltGpon::cmdDetail($onu)], 10.0)[0] ?? '');
+                $online = OltGpon::online($detail);
+                if (! isset($detail['phase']) || $online !== $dulu || microtime(true) - $mulai > 17.0 || connection_aborted()) {
+                    break;
+                }
+                sleep(3);
+            }
+            $ssh->tutup();
+        } catch (\Throwable $e) {
+            return $this->jsonGagal($e->getMessage());
+        }
+        if (! isset($detail['phase'])) {
+            return $this->jsonGagal('Status ONU tidak terbaca.');
+        }
+
+        return $this->response->setJSON([
+            'ok' => true, 'online' => $online, 'fase' => $detail['phase'],
+            'detik' => $online ? OltGpon::detikOnline($detail['online'] ?? '') : null,
+        ]);
+    }
 }

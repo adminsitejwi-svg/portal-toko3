@@ -169,10 +169,11 @@ class TerminalSsh
      *
      * @param list<string>            $perintah
      * @param callable(string): bool  $ditolak  menilai jawaban satu perintah
+     * @param bool                    $setuju   jawab "yes" bila perangkat meminta konfirmasi, mis. "Confirm to reboot? [yes/no]:"
      *
      * @return array{gagal: int|null, hasil: list<string>} gagal = indeks perintah yang ditolak
      */
-    public function konfigurasi(array $perintah, callable $ditolak, float $batasDetik = 90.0): array
+    public function konfigurasi(array $perintah, callable $ditolak, float $batasDetik = 90.0, bool $setuju = false): array
     {
         $batas = microtime(true) + $batasDetik;
         $this->shellBanyak([], 20.0); // kenali prompt & matikan paging
@@ -180,16 +181,23 @@ class TerminalSsh
             throw new RuntimeException('Akun SSH ini tidak masuk ke mode konfigurasi OLT (prompt harus berakhir dengan #). Tidak ada yang diubah.');
         }
         $pola  = '/(?:^|[\r\n])' . preg_quote(substr($this->promptShell, 0, -1), '/') . '(?:\([^()\r\n]*\))?#\s*$/';
+        $tanya = '/[\[(]\s*y(es)?\s*\/\s*no?\s*[\])]\s*[:?]?\s*$/i';
+        $tunggu = $setuju ? '/' . substr($pola, 1, -1) . '|' . substr($tanya, 1, -2) . '/i' : $pola;
         $hasil = [];
         $gagal = null;
         foreach ($perintah as $i => $cmd) {
             $this->ssh->write($cmd . "\r");
             $layar = '';
+            $sudahJawab = false;
             do {
                 $this->ssh->setTimeout(max(1.0, min(15.0, $batas - microtime(true))));
-                $data = $this->ssh->read($pola, SSH2::READ_REGEX);
+                $data = $this->ssh->read($tunggu, SSH2::READ_REGEX);
                 $layar .= is_string($data) ? $data : '';
                 $siap = (bool) preg_match($pola, TerminalAlat::utf8($layar));
+                if ($setuju && ! $siap && ! $sudahJawab && preg_match($tanya, TerminalAlat::utf8($layar), $m)) {
+                    $this->ssh->write((($m[1] ?? '') !== '' ? 'yes' : 'y') . "\r");
+                    $sudahJawab = true;
+                }
             } while (! $siap && is_string($data) && $data !== '' && ! $this->ssh->isTimeout() && microtime(true) < $batas);
 
             $hasil[$i] = rtrim(TerminalAlat::utf8($layar));

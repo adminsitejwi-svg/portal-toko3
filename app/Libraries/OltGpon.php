@@ -220,6 +220,49 @@ class OltGpon
         return ['kelas' => 'bad', 'label' => 'Sangat lemah'];
     }
 
+    // ====== Ubah nama, reboot, hapus ONU ======
+
+    /** Letak perintah intinya di perintahAksi(); perintah sebelumnya hanya masuk mode, sesudahnya hanya keluar. */
+    public const INDEKS_AKSI = 2;
+
+    /**
+     * Urutan perintah satu aksi, mengikuti catatan NOC. ONU dan nama sudah divalidasi pemanggil.
+     *
+     * @param string $aksi nama|reboot|hapus
+     *
+     * @return list<string>
+     */
+    public static function perintahAksi(string $aksi, string $onu, string $nama = ''): array
+    {
+        [$pon, $nomor] = explode(':', $onu);
+
+        return match ($aksi) {
+            'nama'   => ['configure terminal', 'interface gpon_onu-' . $onu, 'name ' . $nama, 'end'],
+            'reboot' => ['configure terminal', 'pon-onu-mng gpon_onu-' . $onu, 'reboot', 'end'],
+            'hapus'  => ['configure terminal', 'interface gpon_olt-' . $pon, 'no onu ' . $nomor, 'end'],
+        };
+    }
+
+    /** ONU sedang online (Phase state "working"). */
+    public static function online(array $detail): bool
+    {
+        return strtolower($detail['phase'] ?? '') === 'working';
+    }
+
+    /** "Online Duration" (mis. "218h 37m 26s") dalam detik, null bila tidak terbaca. */
+    public static function detikOnline(string $teks): ?int
+    {
+        if (! preg_match_all('/(\d+)\s*([dhms])/i', $teks, $m, PREG_SET_ORDER)) {
+            return null;
+        }
+        $detik = 0;
+        foreach ($m as $r) {
+            $detik += (int) $r[1] * ['d' => 86400, 'h' => 3600, 'm' => 60, 's' => 1][strtolower($r[2])];
+        }
+
+        return $detik;
+    }
+
     // ====== Deteksi & aktivasi ONT baru ======
 
     /** ONT yang tersambung tetapi belum didaftarkan (seluruh OLT). */

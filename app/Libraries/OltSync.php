@@ -86,6 +86,15 @@ class OltSync
         }
     }
 
+    /** Buang satu ONU dari snapshot setelah dihapus di OLT. Riwayat Rx-nya habis sendiri sesuai simpanRiwayatHari. */
+    public static function hapusOnu(int $deviceId, string $onu): void
+    {
+        if (self::siap()) {
+            \Config\Database::connect()->table('d_olt_onu')->where('device_id', $deviceId)->where('onu', $onu)->delete();
+        }
+        cache()->delete(self::kunciCache($deviceId, $onu));
+    }
+
     /**
      * Snapshot satu PON dari database.
      *
